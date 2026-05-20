@@ -1,0 +1,7 @@
+{
+  "drivetrain": ["FWD","RWD","AWD","4WD"],
+  "transmission": ["AT","MT","CVT","DCT","Other"],
+  "fuelType": ["Gas","Diesel","Hybrid","Plug-in Hybrid","EV","CNG","LPG","Other"],
+  "engineType": ["I3","I4","I5","I6","V6","V8","V10","V12","Electric","Hybrid System","Other"],
+  "bodyType": ["Sedan","Hatchback","Wagon","Coupe","Convertible","SUV","Crossover","Truck","Van","Other"]
+}
