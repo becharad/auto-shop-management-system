@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%230066ff'/%3E%3Ctext x='32' y='39' font-size='28' text-anchor='middle' fill='white' font-family='Arial,Helvetica,sans-serif'%3ER%3C/text%3E%3C/svg%3E">
+    <title>ReliaPro — Inspection Manager</title>
+    <base href="/public/">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <script>const API="/api";</script>
+
+    <!-- Drawers -->
+    <script src="inspection-builder-drawer.js"></script>
+     <!-- Topbar behaviors (theme + drawers) -->
+    <script src="/public/topbar.js" defer></script>
+    <script src="/public/auth-guard.js" defer></script>
+
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <div class="container">
+     
+         <!-- Reusable Top Bar (auto-mounted by topbar.js) -->
+      <div data-relia-topbar data-brand-text="ReliaPro" data-brand-badge="Pro"></div>
+
+     
+
+      <div class="card">
+        <div class="toolbar">
+          <input id="q" type="search" placeholder="Search workflows by name or key…" />
+          <select id="fStatus" class="btn" style="padding:8px 10px">
+            <option value="">All statuses</option>
+            <option value="published">Published</option>
+            <option value="draft">Draft</option>
+            <option value="archived">Archived</option>
+          </select>
+          <div class="spacer"></div>
+          <button id="btnNew" class="btn btn-primary">New Workflow</button>
+        </div>
+
+        <div class="table-wrap" style="margin-top:10px">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:24%">Name</th>
+                <th style="width:18%">Key</th>
+                <th style="width:14%">Version</th>
+                <th style="width:14%">Status</th>
+                <th>Assigned To (classes)</th>
+                <th style="width:220px">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+<!-- cache-bust to ensure the latest JS is used -->
+<script src="inspection-manager.js?v=8"></script>
+
+  </body>
+</html>

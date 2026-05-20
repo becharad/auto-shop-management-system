@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!--
+    ReliaPro — Catalog Links (catalogs.html)
+    Purpose: Simple, clean list of vendor/portal links with descriptions
+    Last Revised: 2025-10-26 — simplified per request (links only)
+  -->
+  <base href="/public/">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>ReliaPro — Catalog Links</title>
+  <link rel="icon" href="/public/favicon.ico" />
+<script src="/public/auth_guard.js"></script>
+  <!-- Shared components -->
+  <link rel="stylesheet" href="styles.css" />
+  <script src="/public/topbar.js" defer></script>
+<script src="/public/auth-guard.js" defer></script>
+
+  <style>
+    .links-grid{ display:grid; gap:12px; grid-template-columns:1fr; }
+    @media (min-width:700px){ .links-grid{ grid-template-columns: repeat(2, 1fr); } }
+    @media (min-width:1100px){ .links-grid{ grid-template-columns: repeat(3, 1fr); } }
+    .link-card{ display:block; padding:14px; border:1px solid var(--border); background:var(--panel); border-radius:12px; text-decoration:none; color:var(--text); transition:transform .15s ease, box-shadow .15s ease, border-color .15s ease; }
+    .link-card:hover{ transform: translateY(-1px); border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 22%, transparent); }
+    .link-title{ font-weight:700; line-height:1.2; }
+    .link-url{ font-size: var(--fs-12); color: var(--muted); margin-top:2px; }
+    .desc{ color:var(--muted); font-size: var(--fs-14); margin-top:8px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+ <div data-relia-topbar data-brand-text="ReliaPro" data-brand-badge="Pro"></div>
+    <!-- Header -->
+    <section class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px">
+        <h3 style="margin:0; color:var(--muted)">Suppliers & Portals</h3>
+      </div>
+      <div class="links-grid">
+        <a class="link-card" href="https://www.autozone.com/" target="_blank" rel="noopener">
+          <div class="link-title">AutoZone</div>
+          <div class="link-url">autozone.com</div>
+          <p class="desc">Fast same‑day pickup and coverage for common wear items (brakes, sensors, batteries). Handy for quick‑turn jobs.</p>
+        </a>
+        <a class="link-card" href="https://www.advanceautoparts.com/" target="_blank" rel="noopener">
+          <div class="link-title">Advance Auto Parts (Carquest)</div>
+          <div class="link-url">advanceautoparts.com</div>
+          <p class="desc">Commercial‑friendly network (incl. Carquest). Solid for starters/alternators, batteries, chassis, and consumables.</p>
+        </a>
+        <a class="link-card" href="https://www.federatedautoparts.com/" target="_blank" rel="noopener">
+          <div class="link-title">Federated Auto Parts</div>
+          <div class="link-url">federatedautoparts.com</div>
+          <p class="desc">Independent WD network with strong professional counter support and OE cross references via local members.</p>
+        </a>
+        <a class="link-card" href="https://www.napaprolink.com/" target="_blank" rel="noopener">
+          <div class="link-title">NAPA PROLink</div>
+          <div class="link-url">napaprolink.com</div>
+          <p class="desc">NAPA’s professional catalog and ordering with reliable OE crosses. Good coverage for belts/hoses, hydraulic, electrical.</p>
+        </a>
+        <a class="link-card" href="https://www.worldpac.com/" target="_blank" rel="noopener">
+          <div class="link-title">WORLDPAC</div>
+          <div class="link-url">worldpac.com</div>
+          <p class="desc">Import/OE brands and hard‑to‑find components. Especially strong for European/Asian platforms and engine‑code specifics.</p>
+        </a>
+        <a class="link-card" href="https://www.transtar1.com/" target="_blank" rel="noopener">
+          <div class="link-title">Transtar Industries</div>
+          <div class="link-url">transtar1.com</div>
+          <p class="desc">Transmission & driveline specialist: rebuild kits, converters, frictions/steels, reman units, and related hard parts.</p>
+        </a>
+        <a class="link-card" href="https://www.acdelco.com/" target="_blank" rel="noopener">
+          <div class="link-title">ACDelco</div>
+          <div class="link-url">acdelco.com</div>
+          <p class="desc">GM OE/OES brand information and part‑number reference to ensure accurate selections for GM vehicles.</p>
+        </a>
+        <a class="link-card" href="https://www.nexpart.com/" target="_blank" rel="noopener">
+          <div class="link-title">Nexpart</div>
+          <div class="link-url">nexpart.com</div>
+          <p class="desc">Multi‑distributor B2B portal that shows pricing/stock from participating local WDs; build carts and order directly.</p>
+        </a>
+        <a class="link-card" href="https://www.myplace4parts.com/" target="_blank" rel="noopener">
+          <div class="link-title">MyPlace4Parts</div>
+          <div class="link-url">myplace4parts.com</div>
+          <p class="desc">Professional ordering portal used by many independent WDs with VIN decoding and brand tiers for quick compares.</p>
+        </a>
+        <a class="link-card" href="https://www.imcparts.net/" target="_blank" rel="noopener">
+          <div class="link-title">Web Warehouse</div>
+          <div class="link-url">www.imcparts.net</div>
+          <p class="desc">Catalog gateway used by various distributors; vehicle‑specific search and simple cart building.</p>
+        </a>
+        <a class="link-card" href="https://www.turboparts.com/" target="_blank" rel="noopener">
+          <div class="link-title">TurboParts</div>
+          <div class="link-url">turboparts.com</div>
+          <p class="desc">Wholesale portal (availability depends on your WD). Online catalog and commercial ordering.</p>
+        </a>
+      </div>
+    </section>
+
+    <footer>© <span id="year"></span> ReliaPro</footer>
+  </div>
+
+  <script>
+    window.addEventListener('load', ()=>{ document.getElementById('year').textContent = new Date().getFullYear(); });
+  </script>
+</body>
+</html>

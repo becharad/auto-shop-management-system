@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <script>const API="/api";</script>
+    <base href="/public/">
+    <script src="/public/auth_guard.js"></script>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%230066ff'/%3E%3Ctext x='32' y='39' font-size='28' text-anchor='middle' fill='white' font-family='Arial,Helvetica,sans-serif'%3ER%3C/text%3E%3C/svg%3E">
+    <meta charset="utf-8" />
+    <title>ReliaPro — Labels</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- prevent caching of this HTML -->
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+
+    <!-- jsPDF (global window.jspdf.jsPDF) -->
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+    <!-- QRCode.js (global window.QRCode) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <!-- Topbar behaviors (theme + drawers) -->
+    <script src="/public/topbar.js" defer></script> 
+
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <div class="container">
+      <!-- Reusable Top Bar (auto-mounted by topbar.js) -->
+      <div data-relia-topbar data-brand-text="ReliaPro" data-brand-badge="Pro"></div>
+
+      <section class="card hero">
+        <h2>QR Label Builder</h2>
+        <p class="muted">Fill rows and click <b>Download PDF</b>. Labels are <b>4×2″</b>. Use “Load from Master” to pull assets from your asset list.</p>
+        <div class="toolbar" style="margin-top:10px">
+          <button class="btn" onclick="addRow()">Add Row</button>
+          <button class="btn" onclick="loadFromMaster()">Load from Master</button>
+          <div class="spacer"></div>
+          <span class="pill" id="rowCount">Rows: 0</span>
+          <button class="btn btn-primary" onclick="downloadPdf()">Download PDF</button>
+        </div>
+        <div class="hint" style="margin-top:6px">Tip: keep <b>Name</b>, <b>Plate #</b>, and <b>VIN</b> filled for each row. You can remove a row anytime.</div>
+      </section>
+
+      <section class="grid cols">
+        <div class="card" style="overflow:auto">
+          <table id="tbl">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Plate #</th>
+                <th>VIN</th>
+                <th style="width:120px">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h3 style="margin:0 0 8px 0;font-size:16px;color:var(--muted)">Guidelines</h3>
+          <ul style="margin:0 0 8px 18px;padding:0;line-height:1.5">
+            <li>Print at <b>100% scale</b> (don’t “fit to page”).</li>
+            <li>Keep QR at ~<b>1.1–1.3″</b> for reliable scanning.</li>
+            <li>Phones open links directly—no separate scanner app needed.</li>
+          </ul>
+          <div class="pill mono" id="labelsCounter">Labels generated: 0</div>
+          <div class="hint" style="margin-top:8px">After downloading, this counter increases for the home dashboard.</div>
+        </div>
+      </section>
+
+      <footer>© <span id="year"></span> ReliaPro</footer>
+    </div>
+
+    <script>
+      const tbody = document.getElementById('tbody');
+      const rowCountEl = document.getElementById('rowCount');
+      const labelsCounterEl = document.getElementById('labelsCounter');
+      document.getElementById('year').textContent = new Date().getFullYear();
+
+      // cache-busting helper
+      const noStore = (u) => u + (u.includes('?') ? '&' : '?') + 'ts=' + Date.now();
+
+      // init counters
+      labelsCounterEl.textContent = 'Labels generated: ' + Number(localStorage.getItem('labelsGenerated') || '0');
+
+      function esc(s){return String(s||'').replace(/[&<>"]/g,c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));}
+
+      // Add a row. We keep an invisible assetId slot (dataset) solely for QR URL.
+      function addRow(values = {assetId:'', name:'', plate:'', vin:''}) {
+        const tr = document.createElement('tr');
+        tr.dataset.assetId = values.assetId || ''; // hidden, used only for QR URL
+        tr.innerHTML = `
+          <td><input placeholder="2018 Toyota Camry" value="${esc(values.name)}"></td>
+          <td><input placeholder="ABC1234" value="${esc(values.plate)}"></td>
+          <td><input placeholder="4T1B11HK2JU123456" value="${esc(values.vin)}"></td>
+          <td>
+            <button class="btn btn-danger" onclick="removeRow(this)">Remove</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+        updateRowCount();
+      }
+
+      function removeRow(btn){
+        const tr = btn.closest('tr');
+        if (tr) tr.remove();
+        updateRowCount();
+      }
+      function updateRowCount(){
+        rowCountEl.textContent = 'Rows: ' + tbody.querySelectorAll('tr').length;
+      }
+
+      // starter row
+      addRow();
+
+      async function loadFromMaster() {
+        try{
+          const res = await fetch(noStore('/api/assets.php'), { cache:'no-store', headers:{'Accept':'application/json'}});
+          if (!res.ok) throw new Error('assets.php GET ' + res.status);
+          const list = await res.json();
+          tbody.innerHTML = '';
+          list.slice(0, 50).forEach(a => {
+            addRow({
+              assetId: a.assetId || '', // saved invisibly for URL
+              name:  a.name || [a.year, a.make, a.model].filter(Boolean).join(' '),
+              plate: a.plate || '',
+              vin:   a.vin   || ''
+            });
+          });
+        }catch(e){
+          alert('Failed to load assets: '+e.message);
+        }
+      }
+
+      // utility: build a QR PNG dataURL using QRCode.js
+      function makeQrDataUrl(text){
+        if (!window.QRCode) return '';
+        const holder = document.createElement('div');
+        holder.style.position='fixed';
+        holder.style.left='-10000px';
+        document.body.appendChild(holder);
+        const qr = new QRCode(holder, {
+          text, width: 256, height: 256, correctLevel: QRCode.CorrectLevel.M
+        });
+        const canvas = holder.querySelector('canvas');
+        const img = holder.querySelector('img');
+        let dataUrl = '';
+        if (canvas) dataUrl = canvas.toDataURL('image/png');
+        else if (img) dataUrl = img.src;
+        holder.remove();
+        return dataUrl;
+      }
+
+      async function downloadPdf() {
+        if (!window.jspdf?.jsPDF) { alert('jsPDF not loaded'); return; }
+        if (!window.QRCode) { alert('QR library not loaded'); return; }
+
+        const rows = Array.from(tbody.querySelectorAll('tr')).map(tr => {
+          const [name, plate, vin] = Array.from(tr.querySelectorAll('input')).map(i => i.value.trim());
+          const assetId = tr.dataset.assetId || '';
+          return { assetId, name, plate, vin };
+        }).filter(r => r.name && r.plate && r.vin); // new required fields
+
+        if (!rows.length) {
+          alert('Add at least one complete row (Name, Plate, VIN).');
+          return;
+        }
+
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ unit: 'in', format: 'letter', compress: true });
+
+        // label size & layout
+        const LABEL_W = 4.0, LABEL_H = 2.0;
+        const MARGIN_X = 0.25, MARGIN_Y = 0.25;
+        const COLS = 2, ROWS = 5;
+        let col = 0, row = 0;
+
+        function nextCell(){
+          const x = MARGIN_X + col*LABEL_W;
+          const y = MARGIN_Y + row*LABEL_H;
+          col++;
+          if (col >= COLS){ col = 0; row++; }
+          if (row >= ROWS){ doc.addPage(); row = 0; col = 0; }
+          return {x,y};
+        }
+
+        for (const r of rows){
+          // URL construction unchanged from your original:
+          const url = location.origin + '/public/asset.html?id=' + encodeURIComponent(r.assetId || '');
+          const qrDataUrl = makeQrDataUrl(url);
+
+          const {x,y} = nextCell();
+
+          // card border (original look)
+          doc.setDrawColor(225,235,255);
+          doc.rect(x, y, LABEL_W, LABEL_H);
+
+          // QR ~1.3"
+          const QR_SIZE = 1.3;
+          if (qrDataUrl) {
+            doc.addImage(qrDataUrl, 'PNG', x + 0.15, y + 0.35, QR_SIZE, QR_SIZE);
+          }
+
+          // Text layout: Name (bold), PLATE #, VIN
+          doc.setFont('helvetica','bold'); doc.setFontSize(11);
+          doc.text(r.name, x + 1.6, y + 0.6, { maxWidth: LABEL_W - 1.75 });
+
+          doc.setFont('helvetica','normal'); doc.setFontSize(10);
+          doc.text(`PLATE # ${r.plate}`, x + 1.6, y + 0.95, { maxWidth: LABEL_W - 1.75 });
+
+          doc.setFontSize(9);
+          doc.text(`VIN ${r.vin}`, x + 1.6, y + 1.25, { maxWidth: LABEL_W - 1.75 });
+
+          // tiny URL under QR
+          doc.setFontSize(6);
+          doc.text(url, x + 0.15, y + LABEL_H - 0.2, { maxWidth: LABEL_W - 0.3 });
+        }
+
+        // bump the dashboard counter (same behavior)
+        const n = Number(localStorage.getItem('labelsGenerated') || '0') + 1;
+        localStorage.setItem('labelsGenerated', String(n));
+        labelsCounterEl.textContent = 'Labels generated: ' + n;
+
+        doc.save(`qr-labels-${new Date().toISOString().slice(0,10)}.pdf`);
+      }
+    </script>
+  </body>
+</html>

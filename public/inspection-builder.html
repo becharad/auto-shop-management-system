@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%230066ff'/%3E%3Ctext x='32' y='39' font-size='28' text-anchor='middle' fill='white' font-family='Arial,Helvetica,sans-serif'%3ER%3C/text%3E%3C/svg%3E">
+  <title>ReliaPro — Workflow Builder</title>
+  <base href="/public/">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+  <script>const API="/api";</script>
+  <link rel="stylesheet" href="styles.css">
+       <!-- Topbar behaviors (theme + drawers) -->
+    <script src="/public/topbar.js" defer></script>
+    <script src="/public/auth-guard.js" defer></script>
+
+</head>
+<body>
+  <div class="container">
+
+           <!-- Reusable Top Bar (auto-mounted by topbar.js) -->
+      <div data-relia-topbar data-brand-text="ReliaPro" data-brand-badge="Pro"></div>
+
+   
+
+    <div class="card toolbar">
+      <a class="btn" href="inspection-manager.html" title="Back to Inspection Manager">← Back</a>
+
+      <input id="wfName" class="input" style="min-width:300px" placeholder="Workflow name (e.g. Pump Checkout)">
+
+      <div class="key-row">
+        <input id="wfKey" class="input mono" style="min-width:220px" placeholder="key (auto from name)">
+        <label class="checkbox"><input type="checkbox" id="autoKey" checked> auto-generate from name</label>
+        <button id="regenKey" class="btn" title="Regenerate from name">Regenerate</button>
+        <span id="wfKeyView" class="muted mono"></span>
+      </div>
+
+      <div class="status-btn">
+        <button id="statusBtn" class="status-pill">
+          <span id="statusDot" class="draft">●</span><span id="statusTxt">Draft</span>
+        </button>
+        <div id="statusMenu" class="status-menu">
+          <div class="status-item" data-status="draft"><span class="draft">●</span> Draft</div>
+          <div class="status-item" data-status="published"><span class="pub">●</span> Published</div>
+          <div class="status-item" data-status="archived"><span class="arch">●</span> Archived</div>
+        </div>
+      </div>
+
+      <!-- Assign to classes (multi) -->
+      <div class="tokenbox" id="assignBox">
+        <div class="muted">Assign:</div>
+        <div id="assignTokens" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+        <input id="assignInput" placeholder="type and press Enter">
+      </div>
+
+      <div class="spacer"></div>
+      <button id="btnCancel" class="btn">Cancel</button>
+      <button id="btnSave" class="btn">Save</button>
+      <button id="btnSaveExit" class="btn btn-primary" title="Save then return to Inspection Manager">Save &amp; Exit</button>
+    </div>
+
+    <div class="grid">
+      <!-- Step chooser -->
+      <div class="palette card">
+        <div class="group">
+          <div class="group-title">Add a step</div>
+          <div class="chip" data-add="instruction"><span>Instruction</span><span class="add">＋</span></div>
+          <div class="chip" data-add="question_text"><span>Text question</span><span class="add">＋</span></div>
+          <div class="chip" data-add="question_number"><span>Number question</span><span class="add">＋</span></div>
+          <div class="chip" data-add="question_choice_single"><span>Single choice</span><span class="add">＋</span></div>
+          <div class="chip" data-add="question_choice_multi"><span>Multi choice</span><span class="add">＋</span></div>
+          <div class="chip" data-add="capture_photo"><span>Capture photo</span><span class="add">＋</span></div>
+          <div class="chip" data-add="capture_video"><span>Capture video</span><span class="add">＋</span></div>
+          <div class="chip" data-add="capture_audio"><span>Capture audio</span><span class="add">＋</span></div>
+          <div class="chip" data-add="sequence"><span>Checklist</span><span class="add">＋</span></div>
+        </div>
+        <div class="muted">Click a step in the list to edit (opens drawer).</div>
+      </div>
+
+      <!-- Steps list -->
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px">
+          <div class="muted">Reorder via drag handle</div>
+          <div id="wfKeyView" class="muted"></div>
+        </div>
+        <div id="steps"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Drawers for step editing -->
+  <script src="step-editor-drawer.js?v=1"></script>
+  <!-- IMPORTANT: bump to a fresh version to avoid cached pre–new-mode code -->
+  <script src="inspection-builder.js?v=8"></script>
+</body>
+</html>

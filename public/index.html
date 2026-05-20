@@ -1,0 +1,953 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <!--
+    ReliaPro — Command Center (index.html)
+    Agreements prioritized; mobile print hidden; quick actions updated
+    Last Revised: 2025-11-21
+  -->
+  <base href="/public/">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>ReliaPro — Shop Floor</title>
+  <link rel="icon" href="/public/favicon.ico" />
+  <script src="/public/auth_guard.js"></script>
+  <script>const API = "/api";</script>
+
+  <!-- Shared components -->
+  <script src="/public/topbar.js" defer></script>
+
+  <script src="/public/asset-drawer.js" defer></script>
+  <script src="/public/customer-drawer.js" defer></script>
+
+  <!-- IMPORTANT: Send Agreement drawer lives here -->
+  <script src="/public/customer-agreement.js" defer></script>
+
+  <script src="wo-modal.js" defer></script>
+  <script src="/public/shop-details-drawer.js" defer></script>
+  <script src="/public/wo-cards.js" defer></script>
+
+  <!-- Printing via shared library only -->
+  <script src="wo-print.js" defer></script>
+
+  <link rel="stylesheet" href="styles.css" />
+
+  <style>
+    /* ---------- Grid shells ---------- */
+    .cc-grid { display:grid; gap:14px }
+    .cc-grid.cols-2,.cc-grid.cols-3 { grid-template-columns:1fr }
+    @media (min-width:900px){ .cc-grid.cols-2{ grid-template-columns:1.3fr 1fr } }
+    @media (min-width:1200px){ .cc-grid.cols-3{ grid-template-columns:2fr 1fr 1fr } }
+
+    /* ---------- KPIs ---------- */
+    .kpis{
+      display:grid;
+      grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+      gap:10px;
+    }
+    .kpi{
+      border:1px solid var(--border);
+      background:var(--panel-2,#0c1424);
+      border-radius:12px;
+      padding:12px
+    }
+    .kpi .label{ color:var(--muted); font-size:var(--fs-12) }
+    .kpi .value{ font-size:var(--fs-20); font-weight:700 }
+
+    /* ---------- Work Area ---------- */
+    .cc-quad{ display:grid; gap:14px; grid-template-columns:1fr }
+    @media (min-width:900px){ .cc-quad{ grid-template-columns:1fr 1fr } }
+    @media (min-width:900px){ .cc-quad .span-2{ grid-column:1/-1 } }
+
+    .cc-panel{
+      display:flex; flex-direction:column; min-height:260px;
+      border:1px solid var(--border); border-radius:12px;
+      background:var(--panel,#0b1220); overflow:hidden
+    }
+    .cc-panel header{
+      display:flex; align-items:center; justify-content:space-between;
+      gap:10px; padding:10px 12px; border-bottom:1px solid var(--border)
+    }
+    .cc-panel header h3{
+      margin:0; font-size:var(--fs-16); color:var(--muted);
+      display:inline-flex; align-items:center; gap:8px
+    }
+    .cc-panel .body{
+      padding:0; display:flex; flex-direction:column;
+      min-height:0; overflow:hidden
+    }
+    .cc-panel .table-wrap{
+      flex:1 1 auto; min-height:140px; max-height:360px;
+      overflow:auto; padding:8px
+    }
+    .cc-panel .footer{
+      padding:8px 12px; border-top:1px dashed var(--border);
+      color:var(--muted); font-size:var(--fs-12)
+    }
+
+    /* Tables */
+    .cc-panel table{ width:100%; border-collapse:collapse; table-layout:fixed }
+    .cc-panel th,.cc-panel td{ border-bottom:1px solid var(--border); padding:8px }
+    .cc-panel thead th{
+      position:sticky; top:0; background:var(--panel-2,#0c1424); z-index:1
+    }
+
+    .wo-link{ color:var(--accent,#60a5fa); text-decoration:none; font-weight:700 }
+    .wo-link:hover,.wo-link:focus{ text-decoration:underline; outline:none }
+
+    /* Agreements filter pills */
+    .seg{
+      display:inline-flex; align-items:center; gap:4px; padding:2px;
+      border:1px solid var(--border); border-radius:999px;
+      background:var(--panel-2,#0c1424);
+    }
+    .seg .seg-btn{
+      padding:4px 8px; font-size:12px; border-radius:999px; line-height:1;
+    }
+    .seg .seg-btn.active{
+      background:var(--panel,#0b1220);
+      border-color:var(--accent,#60a5fa);
+      color:var(--text); font-weight:700;
+    }
+    .mono{ font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","Courier New",monospace; }
+
+    /* Mobile tables → cards */
+    @media (max-width:899.98px){
+      body[data-mode="phone"] .table-wrap{ overflow:auto; padding:8px }
+      body[data-mode="phone"] table{ display:block; border-collapse:separate; border-spacing:0; width:100% }
+      body[data-mode="phone"] thead{ display:none }
+      body[data-mode="phone"] tbody{ display:block }
+      body[data-mode="phone"] tbody tr{
+        display:block; margin:0 0 10px 0; padding:10px;
+        border:1px solid var(--border); border-radius:12px;
+        background:var(--panel,#111); box-sizing:border-box; max-width:100%
+      }
+      body[data-mode="phone"] tbody td{
+        display:grid; grid-template-columns:120px 1fr; gap:8px;
+        padding:6px 0; border:0; overflow-wrap:anywhere
+      }
+      body[data-mode="phone"] tbody td::before{
+        content:attr(data-th); color:var(--muted)
+      }
+
+      /* Hide ALL print controls on mobile */
+      body[data-mode="phone"] [data-print],
+      body[data-mode="phone"] .print-row,
+      body[data-mode="phone"] th.print-col,
+      body[data-mode="phone"] td.print-col{
+        display:none !important;
+      }
+    }
+
+    .muted-note{ color:var(--muted); font-size:12px }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <!-- Top bar -->
+    <div data-relia-topbar data-brand-text="ReliaPro" data-brand-badge="Pro"></div>
+
+    <!-- Command Center -->
+    <section class="card" style="overflow:visible">
+      <div class="toolbar" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <h2 style="margin:0">Command Center</h2>
+        <div class="no-print" style="display:flex;gap:8px;align-items:center"></div>
+      </div>
+
+      <!-- Quick actions -->
+      <div class="cc-grid">
+        <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+          <button class="btn" id="qa-new-wo">➕ New Work Order</button>
+          <button class="btn" id="qa-send-agreement">✍️ Send Agreement</button>
+          <button class="btn" id="qa-add-asset">🚗 Add Vehicle / Asset</button>
+          <button class="btn" id="qa-add-customer">👤 Add Customer</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- KPIs -->
+    <section class="card">
+      <h2 style="margin:0 0 8px 0">Today’s Overview</h2>
+      <section class="kpis" id="kpis"></section>
+    </section>
+
+    <!-- Work Area -->
+    <section class="card">
+      <div class="toolbar" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+        <h2 style="margin:0">Work Area</h2>
+      </div>
+
+      <div id="cc-quad" class="cc-quad">
+
+        <!-- Open WOs -->
+        <article class="cc-panel span-2">
+          <header>
+            <h3>Open Work Orders</h3>
+            <a href="workorders.html#open" class="btn btn-ghost">View</a>
+          </header>
+          <div class="body">
+            <div class="table-wrap" id="open-wrap">
+              <div id="open-cards" class="wo-grid" style="display:none"></div>
+
+              <table id="tbl-open">
+                <thead>
+                  <tr>
+                    <th>WO</th>
+                    <th>Customer</th>
+                    <th>Vehicle</th>
+                    <th>Plate</th>
+                    <th>Summary</th>
+                    <th>Arrival</th>
+                    <th>Status</th>
+                    <th>Total</th>
+                    <th class="print-col">Print</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td colspan="9" class="muted-note">Loading…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </article>
+
+        <!-- Agreements -->
+        <article class="cc-panel">
+          <header>
+            <h3>Recent Agreements</h3>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+              <div class="seg" id="ag-filter">
+                <button class="btn btn-ghost seg-btn active" type="button" data-ag-filter="open">Open</button>
+                <button class="btn btn-ghost seg-btn" type="button" data-ag-filter="all">All</button>
+              </div>
+              <a href="agreements.html" class="btn btn-ghost" id="ag-view">View</a>
+            </div>
+          </header>
+          <div class="body">
+            <div class="table-wrap">
+              <table id="tbl-agreements">
+                <thead>
+                  <tr>
+                    <th>Agreement</th>
+                    <th>Customer</th>
+                    <th>Status</th>
+                    <th>Sent</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td colspan="5" class="muted-note">Loading…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="footer">Last 10 sent agreements</div>
+        </article>
+
+        <!-- Closed WOs + Revenue -->
+        <article class="cc-panel">
+          <header>
+            <h3>Closed This Week & Revenue</h3>
+            <div id="rev-summary" class="muted">Loading…</div>
+          </header>
+          <div class="body">
+            <div class="table-wrap">
+              <table id="tbl-closed">
+                <thead>
+                  <tr>
+                    <th>WO</th>
+                    <th>Customer</th>
+                    <th>Vehicle</th>
+                    <th>Paid</th>
+                    <th>Method</th>
+                    <th>Amount</th>
+                    <th class="print-col">Print</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td colspan="7" class="muted-note">Loading…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="footer">Totals update as work orders close</div>
+        </article>
+      </div>
+    </section>
+
+    <footer>© <span id="year"></span> ReliaPro</footer>
+  </div>
+
+  <script>
+    /* ---------- tiny helpers ---------- */
+    const $ = (sel, root = document) => root.querySelector(sel);
+    const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+    const noStore = (url) => url + (url.includes("?") ? "&" : "?") + "_ts=" + Date.now();
+    const days = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+    const esc = (s)=>String(s??"").replace(/[&<>"]/g,(c)=>({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+
+    const toast = (msg)=>{
+      const n=document.createElement("div");
+      n.textContent=msg;
+      Object.assign(n.style,{
+        position:"fixed",bottom:"16px",left:"50%",transform:"translateX(-50%)",
+        background:"var(--panel)",border:"1px solid var(--border)",color:"var(--text)",
+        padding:"10px 14px",borderRadius:"10px",boxShadow:"0 8px 28px rgba(0,0,0,.35)",zIndex:100000
+      });
+      document.body.appendChild(n); setTimeout(()=>n.remove(),1400);
+    };
+
+    /* ---------- auto view-mode detection ---------- */
+    function applyMode(){
+      const isPhone = matchMedia("(max-width: 899.98px)").matches;
+      const next = isPhone ? "phone" : "desktop";
+      const prev = document.body.getAttribute("data-mode");
+      document.body.setAttribute("data-mode", next);
+      if (prev !== next) { try { loadOpenWOs(); } catch {} }
+    }
+    addEventListener("resize", applyMode, {passive:true});
+    addEventListener("orientationchange", applyMode, {passive:true});
+
+    const CLOSED_STATUSES = new Set(["done","paid","refunded","writeoff"]);
+    const statusKey = (s)=>String(s||"").toLowerCase();
+
+    function startOfWeek(d, weekStartsOn = (typeof SHOP?.weekStartsOn==="number"?SHOP.weekStartsOn:1)){
+      const dt=new Date(d);
+      const offset=((weekStartsOn%7)+7)%7;
+      const day=dt.getDay();
+      const diff=(day-offset+7)%7;
+      dt.setHours(0,0,0,0);
+      dt.setDate(dt.getDate()-diff);
+      return dt;
+    }
+
+    /* ---------- Shop Details ---------- */
+    let SHOP=null;
+    function fmtHoursForToday(hours){
+      if(!hours) return "—";
+      const d=days[new Date().getDay()];
+      const rec=hours[d];
+      if(!rec||!rec.open||!rec.close) return "Closed";
+      return `${rec.open}–${rec.close}`;
+    }
+    function renderShopSummary(s){
+      $("#shop-name") && ($("#shop-name").textContent=s?.name||"—");
+      $("#shop-contact") && ($("#shop-contact").textContent=[s?.phone,s?.email].filter(Boolean).join(" • ")||"—");
+      $("#shop-addr") && ($("#shop-addr").textContent=[s?.addr1,s?.addr2,s?.city,s?.state,s?.zip].filter(Boolean).join(", ")||"—");
+      $("#shop-hours-today") && ($("#shop-hours-today").textContent=fmtHoursForToday(s?.hours));
+    }
+    async function loadShopDetails(){
+      try{
+        const r=await fetch(noStore((window.API||"/api")+"/shop.php"),{credentials:"same-origin"});
+        if(r.ok) SHOP=await r.json();
+      }catch{}
+      if(!SHOP){
+        try{ SHOP=JSON.parse(localStorage.getItem("relia.shop.details.cache.v1")||"null"); }catch{ SHOP=null; }
+      }
+      SHOP=SHOP||{};
+      renderShopSummary(SHOP);
+      try{ refreshPanels(); }catch{}
+    }
+    window.addEventListener("shop:updated",(e)=>{ SHOP=e.detail||SHOP||{}; renderShopSummary(SHOP); });
+    document.addEventListener("DOMContentLoaded",loadShopDetails);
+
+    /* ---------- API helpers ---------- */
+    async function fetchJSON(url){
+      const r=await fetch(noStore(url),{credentials:"same-origin",cache:"no-store"});
+      if(!r.ok) throw new Error(r.status+" "+url);
+      return await r.json();
+    }
+    function currency(n){ return "$"+(Number(n)||0).toFixed(2); }
+    function num(n){ return Number(n)||0; }
+
+    /* ---------- KPI + totals helpers ---------- */
+    function totalFromModel(w){
+      const calc=(w?.billing?.calc)||w?.calc||{};
+      const t=num(calc.total);
+      if(t) return t;
+      return num(calc.subtotal??calc.subTotal)+num(calc.tax);
+    }
+
+    function approvedTimestamp(w){
+      const items=Array.isArray(w?.items)?w.items:[];
+      let best=0;
+      for(const it of items){
+        if(String(it?.decision||"").toLowerCase()==="approved"&&it.approvedAt){
+          const t=Date.parse(it.approvedAt);
+          if(Number.isFinite(t)&&t>best) best=t;
+        }
+      }
+      if(best) return new Date(best);
+      const f=w?.updatedAt||w?.createdAt||w?.arrivalAt;
+      return f?new Date(f):null;
+    }
+
+    function approvedChargedTotalForWO(w){
+      const items=Array.isArray(w?.items)?w.items:[];
+      const approved=items.filter(it=>!it?.deleted&&String(it?.decision||"").toLowerCase()==="approved");
+      if(!approved.length) return 0;
+      const calc=(w?.billing?.calc)||w?.calc||null;
+      if(!calc) return 0;
+
+      const cats=calc.categories||{};
+      const orig={
+        parts:Number(cats?.parts?.original)||0,
+        labor:Number(cats?.labor?.original)||0,
+        fees:Number(cats?.fees?.original)||0
+      };
+      const post={
+        parts:Number(calc?.postDiscount?.parts)||0,
+        labor:Number(calc?.postDiscount?.labor)||0,
+        fees:Number(calc?.postDiscount?.fees)||0
+      };
+      const tax=Number(calc?.tax)||0;
+      const taxableBase=Number(calc?.taxableBase)||0;
+
+      let aParts=0,aLabor=0,aFees=0;
+      for(const it of approved){
+        const partsArr=Array.isArray(it.parts)?it.parts:[];
+        let partsSum=0;
+        for(const p of partsArr){
+          const qty=Number(p?.qty)||0;
+          const unit=Number(p?.unitCost)||0;
+          partsSum+=qty*unit;
+        }
+        aParts+=partsSum;
+
+        const rate=Number(it?.laborRate??w?.defaultLaborRate)||0;
+        aLabor+=(Number(it?.laborHours)||0)*rate;
+
+        aFees+=Number(it?.extraCost)||0;
+      }
+
+      const rParts=orig.parts>0?(aParts/orig.parts):0;
+      const rLabor=orig.labor>0?(aLabor/orig.labor):0;
+      const rFees=orig.fees>0?(aFees/orig.fees):0;
+
+      const aPostParts=rParts*post.parts;
+      const aPostLabor=rLabor*post.labor;
+      const aPostFees=rFees*post.fees;
+
+      const taxShare=(taxableBase>0&&post.parts>0)?(aPostParts/post.parts)*tax:0;
+      return aPostParts+aPostLabor+aPostFees+taxShare;
+    }
+
+    async function renderKPIs(){
+      const host=$("#kpis");
+      try{
+        const all=await fetchJSON(API+"/workorders.php");
+        const arr=Array.isArray(all)?all:[];
+        const open=arr.filter(w=>!CLOSED_STATUSES.has(statusKey(w.status)));
+        const openCount=open.length;
+        const inBay=open.filter(w=>statusKey(w.status)==="in_bay").length;
+        const partsHold=open.filter(w=>statusKey(w.status)==="parts_hold").length;
+        const estimates=open.filter(w=>statusKey(w.status)==="estimate").length;
+
+        const weekStart=startOfWeek(new Date());
+        const now=new Date();
+
+        let wtdRevenue=0;
+        for(const w of arr){
+          if(!CLOSED_STATUSES.has(statusKey(w.status))) continue;
+          const whenStr=w.departureDate||w.updatedAt||w.dueDate||w.arrivalDate;
+          const when=whenStr?new Date(whenStr):null;
+          if(!when||isNaN(when)) continue;
+          if(when>=weekStart&&when<=now) wtdRevenue+=Number(totalFromModel(w))||0;
+        }
+
+        let wtdApproved=0;
+        for(const w of arr){
+          const when=approvedTimestamp(w);
+          if(!when||Number.isNaN(when)) continue;
+          if(when>=weekStart&&when<=now) wtdApproved+=approvedChargedTotalForWO(w);
+        }
+
+        const data=[
+          {label:"Open Work Orders",value:openCount},
+          {label:"In Bay",value:inBay},
+          {label:"Parts Hold",value:partsHold},
+          {label:"Estimates",value:estimates},
+          {label:"Approved (WTD)",value:currency(wtdApproved)},
+          {label:"Revenue (WTD)",value:currency(wtdRevenue)},
+        ];
+        host.innerHTML="";
+        data.forEach(x=>{
+          const card=document.createElement("div");
+          card.className="kpi";
+          card.innerHTML=`<div class="label">${x.label}</div><div class="value">${x.value}</div>`;
+          host.appendChild(card);
+        });
+      }catch{
+        host.innerHTML="";
+        ["Open Work Orders","In Bay","Parts Hold","Estimates","Approved (WTD)","Revenue (WTD)"].forEach(label=>{
+          const card=document.createElement("div");
+          card.className="kpi";
+          card.innerHTML=`<div class="label">${label}</div><div class="value">—</div>`;
+          host.appendChild(card);
+        });
+      }
+    }
+
+    function pickWOStatusText(s){
+      const map={
+        request:"Request",estimate:"Estimate",awaiting_approval:"Awaiting Approval",
+        parts_hold:"Parts Hold",in_bay:"In Bay",done:"Done",paid:"Paid",
+        refunded:"Refunded",writeoff:"Write-off"
+      };
+      return map[(s||"").toLowerCase()]||(s?String(s):"—");
+    }
+    function toLocalTimeHHMM(iso){
+      if(!iso) return "—";
+      const d=new Date(iso);
+      if(Number.isNaN(d.getTime())) return "—";
+      return d.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
+    }
+
+    async function hydrateNames(rows){
+      const assetIds=[...new Set(rows.map(w=>w.assetId).filter(Boolean))];
+      const custIds=[...new Set(rows.map(w=>w.customerId).filter(Boolean))];
+      const assetById={}, custById={};
+
+      try{
+        const bulkA=await fetchJSON(API+"/assets.php");
+        if(Array.isArray(bulkA)) bulkA.forEach(a=>{
+          const id=a.id||a.assetId||a.code; if(id) assetById[id]=a;
+        });
+      }catch{}
+      await Promise.all(assetIds.map(async id=>{
+        if(assetById[id]) return;
+        const tryParams=["id","assetId","code","vehicleId","vehId"];
+        for(const p of tryParams){
+          try{
+            const a=await fetchJSON(`${API}/assets.php?${p}=${encodeURIComponent(id)}`);
+            if(Array.isArray(a)){ if(a[0]){ assetById[id]=a[0]; break; } }
+            else if(a&&(a.id||a.assetId||a.code)){ assetById[id]=a; break; }
+          }catch{}
+        }
+      }));
+
+      try{
+        const bulkC=await fetchJSON(API+"/customers.php");
+        if(Array.isArray(bulkC)) bulkC.forEach(c=>{
+          const id=c.id||c.customerId; if(id) custById[id]=c;
+        });
+      }catch{}
+      await Promise.all(custIds.map(async id=>{
+        if(custById[id]) return;
+        try{
+          const c=await fetchJSON(`${API}/customer.php?id=${encodeURIComponent(id)}`);
+          if(c&&(c.id||c.customerId)) custById[id]=c;
+        }catch{}
+      }));
+
+      return rows.map(w=>{
+        const a=assetById[w.assetId];
+        const year=a?.year||a?.modelYear||"";
+        const make=a?.make||a?.brand||"";
+        const model=a?.model||a?.body||"";
+        const name=a?.name||[year,make,model].filter(Boolean).join(" ").trim();
+        const assetLabel=name||(a?.plate||a?.license)||(a?.vin?a.vin.slice(0,8)+"…":"—");
+        const cust=custById[w.customerId];
+        const custLabel=cust?.name||[cust?.firstName,cust?.lastName].filter(Boolean).join(" ")||
+          cust?.company||w?.customerLabel||"—";
+        const plate=a?.plate||a?.license||w?.plate||"—";
+        return {...w,_assetLabel:assetLabel,_customerLabel:custLabel,_plate:plate};
+      });
+    }
+
+    function linkWO(id){
+      const safe=id||"—";
+      return id?`<a href="#" class="wo-link" data-wo="${id}">${safe}</a>`:safe;
+    }
+    function renderTable(id, rows, headers){
+      const tb=document.querySelector(id+" tbody");
+      tb.innerHTML="";
+      rows.forEach(r=>{
+        const tr=document.createElement("tr");
+        r.forEach((cell,i)=>{
+          const td=document.createElement("td");
+          td.setAttribute("data-th", headers[i] || "");
+          td.innerHTML=cell;
+          tr.appendChild(td);
+        });
+        tb.appendChild(tr);
+      });
+    }
+
+    function renderOpenWithPrint(rows){
+      const headers=["WO","Customer","Vehicle","Plate","Summary","Arrival","Status","Total","Print"];
+      const bodyRows=rows.map(r=>{
+        const id=r[0];
+        const btn=`<button class="btn print-col" data-print="${id}" style="padding:4px 8px;font-size:12px">Print</button>`;
+        return [linkWO(id), r[1], r[2], r[3], r[4], r[5], r[6], r[7], btn];
+      });
+      renderTable("#tbl-open", bodyRows, headers);
+    }
+    function renderClosedWithPrint(rows){
+      const headers=["WO","Customer","Vehicle","Paid","Method","Amount","Print"];
+      const bodyRows=rows.map(r=>{
+        const id=r[0];
+        const btn=`<button class="btn print-col" data-print="${id}" style="padding:4px 8px;font-size:12px">Print</button>`;
+        return [linkWO(id), r[1], r[2], r[3], r[4], r[5], btn];
+      });
+      renderTable("#tbl-closed", bodyRows, headers);
+    }
+
+    async function loadOpenWOs(){
+      const tbody=$("#tbl-open tbody");
+      if(tbody) tbody.innerHTML=`<tr><td colspan="9" class="muted-note">Loading…</td></tr>`;
+      try{
+        const all=await fetchJSON(API+"/workorders.php");
+        const openList=(Array.isArray(all)?all:[]).filter(w=>{
+          const s=(w.status||"").toLowerCase();
+          return s && !["done","paid","refunded","writeoff"].includes(s);
+        }).slice(0,200);
+
+        const hyd=await hydrateNames(openList);
+        const arrTs=(w)=>{ const t=Date.parse(w.arrivalAt||w.arrivalDate||""); return Number.isFinite(t)?t:Infinity; };
+        hyd.sort((a,b)=>arrTs(a)-arrTs(b));
+
+        const rows=hyd.map(w=>{
+          const summary=(w.summary||w.title||"").trim()||"—";
+          const arrival=toLocalTimeHHMM(w.arrivalAt||w.arrivalDate)||"—";
+          const total=currency(totalFromModel(w));
+          return [
+            (w.id||"—"),
+            (w._customerLabel||w.customerLabel||w.customerId||"—"),
+            (w._assetLabel||w.vehicleLabel||w.assetId||"—"),
+            (w._plate||"—"),
+            summary,
+            arrival,
+            pickWOStatusText(w.status),
+            total
+          ];
+        });
+
+        const isPhone=document.body.getAttribute("data-mode")==="phone";
+        const cardsHost=$("#open-cards");
+        const table=$("#tbl-open");
+        const wrap=$("#open-wrap");
+
+        if(isPhone && window.WOCards && typeof window.WOCards.render==="function"){
+          cardsHost.style.display="grid";
+          window.WOCards.render(cardsHost, hyd, {
+            columns:1,
+            onOpen:(id)=>{
+              if(window.WO && typeof window.WO.open==="function"){
+                window.WO.open(String(id), { onSaved:()=>{ try{ refreshPanels(); }catch{} } });
+              }else{
+                location.href="workorders.html#"+encodeURIComponent(id);
+              }
+            }
+          });
+          table.style.display="none";
+          wrap.style.overflow="auto";
+        }else{
+          cardsHost.style.display="none";
+          table.style.display="table";
+          renderOpenWithPrint(rows);
+        }
+      }catch{
+        if(tbody) tbody.innerHTML=`<tr><td colspan="9" class="muted-note">Couldn’t load work orders.</td></tr>`;
+      }
+    }
+
+    async function loadClosedThisWeek(){
+      const tbody=$("#tbl-closed tbody");
+      tbody.innerHTML=`<tr><td colspan="7" class="muted-note">Loading…</td></tr>`;
+      try{
+        const all=await fetchJSON(API+"/workorders.php");
+        const weekStart=startOfWeek(new Date());
+        const now=new Date();
+
+        const closed=(Array.isArray(all)?all:[]).filter(w=>{
+          const s=(w.status||"").toLowerCase();
+          const isClosed=(s==="done"||s==="paid");
+          if(!isClosed) return false;
+          const whenStr=w.departureDate||w.updatedAt||w.dueDate;
+          if(!whenStr) return false;
+          const when=new Date(whenStr);
+          return !Number.isNaN(when) && when>=weekStart && when<=now;
+        }).slice(0,100);
+
+        const hyd=await hydrateNames(closed);
+
+        let totalAmt=0;
+        const rows=hyd.map(w=>{
+          const b=w.billing||{};
+          const amt=totalFromModel(w);
+          totalAmt+=Number(amt)||0;
+          const paid=(b.status||"").toLowerCase()==="paid"?"Yes":"No";
+          const method=b.method||"—";
+          return [
+            (w.id||"—"),
+            (w._customerLabel||w.customerLabel||"—"),
+            (w._assetLabel||w.vehicleLabel||"—"),
+            paid,
+            method,
+            currency(amt)
+          ];
+        });
+
+        renderClosedWithPrint(rows);
+        $("#rev-summary").textContent=`${rows.length} work order${rows.length===1?"":"s"} • ${currency(totalAmt)} this week`;
+      }catch{
+        tbody.innerHTML=`<tr><td colspan="7" class="muted-note">Couldn’t load closed work orders.</td></tr>`;
+        $("#rev-summary").textContent="—";
+      }
+    }
+
+    /* ---------- Agreements widget ---------- */
+    let agreementsFilter="open";
+    const AGREEMENT_CLOSED=new Set(["signed","completed","closed","void","voided","canceled","cancelled","expired","declined","rejected"]);
+
+    function agreementStatusText(s){
+      const k=statusKey(s);
+      const map={
+        open:"Open",sent:"Sent",awaiting_signature:"Awaiting Signature",awaiting_approval:"Awaiting Approval",
+        signed:"Signed",completed:"Completed",closed:"Closed",void:"Voided",voided:"Voided",
+        expired:"Expired",declined:"Declined",rejected:"Rejected"
+      };
+      if(map[k]) return map[k];
+      if(!k) return "—";
+      return k.replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase());
+    }
+    function agreementId(a){ return a?.id||a?.agreementId||a?.code||a?.agreement_id||"—"; }
+    function agreementCustomerLabel(a){
+      return a?.customerName||a?.customerLabel||a?.customer?.name||a?.customer?.fullName||
+        a?.customerId||a?.customer_id||"—";
+    }
+    function agreementSentAt(a){ return a?.sentAt||a?.sent_at||a?.updatedAt||a?.createdAt||a?.created_at||""; }
+    function isAgreementOpen(a){
+      const s=statusKey(a?.status||a?.state||a?.agreementStatus||"");
+      if(!s) return true;
+      return !AGREEMENT_CLOSED.has(s);
+    }
+    function fmtShortDateTime(iso){
+      if(!iso) return "—";
+      const d=new Date(iso);
+      if(Number.isNaN(d.getTime())) return "—";
+      return d.toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+    }
+
+    async function loadAgreementsWidget(){
+      const tbody=$("#tbl-agreements tbody");
+      if(!tbody) return;
+      tbody.innerHTML=`<tr><td colspan="5" class="muted-note">Loading…</td></tr>`;
+      try{
+        const all=await fetchJSON(API+"/agreements.php");
+        const arr=Array.isArray(all)?all:[];
+        arr.sort((a,b)=>new Date(b.updatedAt||b.sentAt||b.createdAt||0)-new Date(a.updatedAt||a.sentAt||a.createdAt||0));
+        const filtered=agreementsFilter==="all"?arr:arr.filter(isAgreementOpen);
+        const top=filtered.slice(0,10);
+
+        if(!top.length){
+          tbody.innerHTML=`<tr><td colspan="5" class="muted-note">No agreements to show.</td></tr>`;
+          return;
+        }
+
+        const headers=["Agreement","Customer","Status","Sent",""];
+        const rows=top.map(a=>{
+          const id=agreementId(a);
+          const cust=esc(agreementCustomerLabel(a));
+          const st=esc(agreementStatusText(a.status||a.state||a.agreementStatus));
+          const sent=fmtShortDateTime(agreementSentAt(a));
+
+          // Use token/linkToken to view public agreement (same pattern as customer drawer)
+          const token = a?.linkToken || a?.token || a?.link_token || a?.linktoken || "";
+          const viewHref = token ? `/public/agreement.html?token=${encodeURIComponent(token)}&theme=light` : null;
+          const viewBtn = viewHref
+            ? `<a class="btn btn-ghost" target="_blank" rel="noopener"
+                  href="${viewHref}" style="padding:4px 8px;font-size:12px">View</a>`
+            : `<button class="btn btn-ghost" disabled title="Missing token"
+                  style="padding:4px 8px;font-size:12px">View</button>`;
+
+          return [
+            `<span class="mono">${esc(id)}</span>`,
+            cust,
+            st,
+            sent,
+            viewBtn
+          ];
+        });
+
+        renderTable("#tbl-agreements", rows, headers);
+      }catch{
+        tbody.innerHTML=`<tr><td colspan="5" class="muted-note">Couldn’t load agreements.</td></tr>`;
+      }
+    }
+
+    function wireAgreementFilters(){
+      const host=$("#ag-filter");
+      if(!host) return;
+      host.querySelectorAll("[data-ag-filter]").forEach(btn=>{
+        btn.addEventListener("click",()=>{
+          agreementsFilter=btn.getAttribute("data-ag-filter")||"open";
+          host.querySelectorAll(".seg-btn").forEach(b=>b.classList.toggle("active", b===btn));
+          loadAgreementsWidget();
+        });
+      });
+    }
+
+    /* ---------- printing (unchanged) ---------- */
+    function initPrinter(){
+      if(window.WOPrint && typeof window.WOPrint.init==="function"){
+        window.WOPrint.init({ printCssHref:"/public/print.css", apiBase:"/api" });
+        window.WOPrint.config.printTarget="dialog";
+      }
+    }
+    function bindWOPrintHotkeyForListing(){
+      document.addEventListener("keydown",function(e){
+        if(!e.ctrlKey && !e.metaKey) return;
+        if((e.key||"").toLowerCase()!=="p") return;
+        if(window.WOPrint && typeof window.WOPrint.promptAndPrint==="function"){
+          e.preventDefault();
+          window.WOPrint.promptAndPrint().catch(err=>alert("Print failed: "+err.message));
+        }
+      },{passive:false});
+    }
+    function printWO(id){
+      if(!id) return;
+      if(window.WOPrint && typeof window.WOPrint.printById==="function"){
+        window.WOPrint.printById(String(id)).catch(err=>alert("Unable to print this work order: "+err.message));
+      }else alert("Printer module not loaded.");
+    }
+    document.addEventListener("DOMContentLoaded",()=>{
+      initPrinter();
+      bindWOPrintHotkeyForListing();
+    });
+
+    /* ---------- live refresh ---------- */
+    function refreshPanels(){
+      loadOpenWOs();
+      loadClosedThisWeek();
+      loadAgreementsWidget();
+      renderKPIs();
+    }
+    function wireLiveRefresh(){
+      const ping=()=>{ clearTimeout(ping._t); ping._t=setTimeout(()=>{ refreshPanels(); },120); };
+      ["wo:saved","wo:updated","workorder:saved","workorder:updated","workorder:closed","workorder:reopened"].forEach(ev=>{
+        window.addEventListener(ev,ping,{passive:true});
+        document.addEventListener(ev,ping,{passive:true});
+      });
+      window.addEventListener("message",(e)=>{
+        const t=e?.data?.type;
+        if(typeof t==="string" && (/^(wo|workorder):(saved|updated|closed|reopened)$/i).test(t)) ping();
+      },{passive:true});
+      try{
+        const bc=new BroadcastChannel("relia-wo");
+        bc.onmessage=(e)=>{
+          const t=e?.data?.type;
+          if(typeof t==="string" && (/^(wo|workorder):(saved|updated|closed|reopened)$/i).test(t)) ping();
+        };
+      }catch{}
+      window.addEventListener("storage",(e)=>{ if(e.key==="relia.wo.changed.v1") ping(); },{passive:true});
+      try{
+        const es=new EventSource(`${API}/events.php?stream=workorders`);
+        es.addEventListener("message",(ev)=>{
+          try{
+            const data=JSON.parse(ev.data||"{}");
+            if(typeof data?.type==="string" && (/^(wo|workorder):(saved|updated|closed|reopened)$/i).test(data.type)) ping();
+          }catch{}
+        });
+        es.onerror=()=>{ try{ es.close(); }catch{} };
+      }catch{}
+      window.addEventListener("focus",ping,{passive:true});
+      document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") ping(); },{passive:true});
+
+      let lastFinger="";
+      async function pollWO(){
+        try{
+          const arr=await fetchJSON(API+"/workorders.php");
+          if(!Array.isArray(arr)) return;
+          let newest=0,closed=0,open=0;
+          for(const w of arr){
+            const ts=Date.parse(w.updatedAt||w.departureDate||w.dueDate||w.arrivalDate||0)||0;
+            if(ts>newest) newest=ts;
+            const s=(w.status||"").toLowerCase();
+            if(["done","paid"].includes(s)) closed++; else open++;
+          }
+          const finger=arr.length+"|"+newest+"|"+open+"|"+closed;
+          if(finger!==lastFinger){ lastFinger=finger; refreshPanels(); }
+        }catch{}
+      }
+      pollWO(); setInterval(pollWO,7000);
+    }
+
+    /* ---------- actions ---------- */
+    function wireActions(){
+      $("#qa-new-wo")?.addEventListener("click",(e)=>{
+        e.preventDefault();
+        if(!window.WO || typeof WO.open!=="function"){ alert("Work Order module not loaded"); return; }
+        WO.open(null,{ onSaved:()=>{ try{ refreshPanels(); }catch{} } });
+      });
+
+      $("#qa-add-asset")?.addEventListener("click",(e)=>{
+        e.preventDefault();
+        if(!window.AssetDrawer || typeof AssetDrawer.open!=="function"){ alert("Asset drawer not loaded"); return; }
+        AssetDrawer.open(null);
+        setTimeout(()=>{ try{ refreshPanels(); }catch{} },300);
+      });
+
+      $("#qa-add-customer")?.addEventListener("click",(e)=>{
+        e.preventDefault();
+        if(window.CustomerDrawer && typeof CustomerDrawer.openCreate==="function"){
+          CustomerDrawer.openCreate();
+        }else if(window.CustomerDrawer && typeof CustomerDrawer.open==="function"){
+          CustomerDrawer.open(null);
+        }else{
+          location.href="customers.html#new";
+        }
+      });
+
+      $("#qa-send-agreement")?.addEventListener("click",(e)=>{
+        e.preventDefault();
+        if(typeof window.openAgreementRequest==="function"){
+          window.openAgreementRequest(null); // no preselected customer
+        }else{
+          alert("customer-agreement.js not loaded");
+        }
+      });
+    }
+
+    /* ---------- click delegation ---------- */
+    document.addEventListener("click",(e)=>{
+      const printBtn=e.target.closest("[data-print], .print-row");
+      if(printBtn){
+        e.preventDefault();
+        const id=
+          printBtn.getAttribute("data-print") ||
+          printBtn.closest("tr")?.querySelector(".wo-link")?.dataset.wo ||
+          printBtn.closest("[data-wo]")?.dataset.wo;
+        if(id) printWO(id); else alert("Cannot determine work order id to print.");
+        return;
+      }
+
+      const woLink=e.target.closest(".wo-link, .wo-id, [data-wo]");
+      if(woLink && woLink.dataset.wo){
+        e.preventDefault();
+        const id=woLink.dataset.wo;
+        if(window.WO && typeof window.WO.open==="function"){
+          window.WO.open(String(id), { onSaved:()=>{ try{ refreshPanels(); }catch{} } });
+        }else{
+          location.href="workorders.html#"+encodeURIComponent(id);
+        }
+      }
+    });
+
+    function setCurrentYear(){ $("#year").textContent=new Date().getFullYear(); }
+
+    /* ---------- boot ---------- */
+    applyMode();
+    wireActions();
+    wireAgreementFilters();
+    wireLiveRefresh();
+    setCurrentYear();
+    renderKPIs();
+    loadShopDetails();
+    refreshPanels();
+  </script>
+</body>
+</html>

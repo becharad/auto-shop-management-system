@@ -1,0 +1,297 @@
+/* ============================================================================
+   ReliaPro — Work Order Print Styles (BMW service-sheet inspired)
+   File: /public/print.css
+   Last Revised: 2025-10-21
+   Notes:
+   • Light-only, dense, monochrome-friendly
+   • Letter @page, narrow margins, tight leading
+   • Works with markup emitted by /public/wo-print.js and index.html#printable
+   ========================================================================== */
+
+/* ---------- Page + base ---------- */
+@page { size: Letter; margin: 0.35in; }
+
+:root {
+  color-scheme: light;
+  --ink: #0b1220;
+  --muted: #6b7280;
+  --line: #d9dde6;
+  --line-2: #e9edf4;
+  --bar: #f3f6fb;
+  --accent: #111827; /* keep neutral/dark for laser prints */
+}
+
+* { box-sizing: border-box; }
+html, body { margin:0; padding:0; background:#fff; color:var(--ink); }
+body {
+  font: 10.5pt/1.28 "Inter", system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/* Hide app chrome while printing (index.html already scopes #printable) */
+@media print {
+  body>*:not(#printable), .no-print { display:none !important; }
+}
+
+/* ---------- Helpers ---------- */
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+.right { text-align: right; }
+.center { text-align: center; }
+.muted { color: var(--muted); }
+.hair { border-color: var(--line); }
+
+/* ---------- Sheet ---------- */
+.print-root, #printable { display:block; }
+.sheet {
+  width:100%;
+  max-width:8.5in;
+  margin:0 auto;
+  padding:0;
+  page-break-after:auto;
+  overflow:visible !important;
+}
+
+/* ---------- Head (logo + right facts table) ---------- */
+.print-head {
+  display:grid;
+  grid-template-columns: 1fr 340px;
+  gap:8px;
+  border-bottom:1px solid var(--line);
+  padding-bottom:6px;
+}
+
+.head-left { display:flex; gap:10px; align-items:flex-start; }
+.shop-logo { max-height:28px; width:auto; object-fit:contain; display:block; }
+
+.eyebrow {
+  font: 700 8.8pt/1.1 ui-sans-serif, system-ui;
+  letter-spacing:.03em;
+  text-transform:uppercase;
+  color:var(--muted);
+  margin:0 0 2px 0;
+}
+.h1 { font: 800 15pt/1.15 ui-sans-serif, system-ui; margin:0; }
+.h2 { font: 700 11pt/1.2 ui-sans-serif, system-ui; margin:8px 0 4px 0; }
+.h3 { font: 700 10.5pt/1.2 ui-sans-serif, system-ui; margin:0 0 3px 0; }
+
+/* Right-side fact grid like the BMW R/O box */
+.fact-box {
+  border:1px solid var(--line);
+  border-radius:4px;
+  overflow:hidden;
+}
+.fact-box table { width:100%; border-collapse:collapse; table-layout:fixed; }
+.fact-box thead th {
+  background: var(--bar);
+  border-bottom:1px solid var(--line);
+  padding:4px 6px;
+  font: 700 9pt/1 ui-sans-serif, system-ui;
+  text-transform:uppercase;
+  letter-spacing:.02em;
+}
+.fact-box td, .fact-box th {
+  border-right:1px solid var(--line);
+}
+.fact-box tr > *:last-child { border-right:0; }
+.fact-box tbody td {
+  padding:5px 6px;
+  vertical-align:top;
+  font-size:10pt;
+}
+
+/* ---------- Identity blocks (Vehicle | Customer | Work Order) ---------- */
+.id-grid {
+  display:grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap:8px;
+  margin-top:8px;
+}
+.id-block {
+  border:1px solid var(--line);
+  border-radius:4px;
+  overflow:hidden;
+}
+.id-block .h3 {
+  background:var(--bar);
+  border-bottom:1px solid var(--line);
+  padding:5px 8px;
+  margin:0;
+}
+.kvs { display:grid; grid-template-columns: 120px 1fr; gap:3px 8px; padding:6px 8px; }
+.kv .label, .kvs .label {
+  font-weight:700;
+  text-transform:uppercase;
+  font-size:9pt;
+  color:#111827;
+}
+.kv, .kvs { line-height:1.25; }
+
+/* Small status/date line inside Work Order block */
+#p-wo-status { padding:6px 8px 0 8px; }
+#p-wo-dates  { padding:0 8px 8px 8px; }
+
+/* ---------- Summary + Notes row (two columns) ---------- */
+.summary-grid {
+  display:grid;
+  grid-template-columns: 1fr 1fr;
+  gap:8px;
+  margin-top:8px;
+}
+.summary-grid .card {
+  border:1px solid var(--line);
+  border-radius:4px;
+  overflow:hidden;
+}
+.summary-grid .card .h3 {
+  background:var(--bar);
+  border-bottom:1px solid var(--line);
+  padding:5px 8px;
+}
+.summary-grid .card .body { padding:8px; }
+
+/* ---------- Section bar (BMW-style label strip) ---------- */
+.section-bar {
+  margin-top:8px;
+  background: var(--bar);
+  border:1px solid var(--line);
+  border-left:4px solid #2b313d;
+  font:700 10pt/1 ui-sans-serif, system-ui;
+  letter-spacing:.02em;
+  text-transform:uppercase;
+  padding:6px 8px;
+}
+
+/* ---------- Items / repairs list ---------- */
+.items { margin-top:6px; }
+.item {
+  padding-top:8px;
+  margin-top:6px;
+  border-top:1px solid var(--line);
+  break-inside:auto; page-break-inside:auto;
+}
+.item-head {
+  display:flex; align-items:flex-start; justify-content:space-between;
+  gap:6px; flex-wrap:wrap;
+}
+.item-title { font-weight:700; flex:1 1 420px; }
+.item-desc { margin-top:2px; flex: 1 1 100%; }
+
+/* Approval "pills" toned down for paper */
+.pill {
+  display:inline-flex; align-items:center;
+  padding:1px 6px; border:1px solid var(--line);
+  border-radius:999px; font:600 9pt/1 ui-sans-serif, system-ui;
+  color:#1f2937; background:#f9fafb;
+}
+.pill.approved { background:#ecfdf5; border-color:#a7f3d0; color:#065f46; }
+.pill.pending  { background:#fffbea; border-color:#fde68a; color:#92400e; }
+.pill.rejected { background:#fef2f2; border-color:#fecaca; color:#991b1b; }
+
+/* Line table inside an item */
+.lines {
+  width:100%;
+  border-collapse:collapse;
+  margin-top:4px;
+  table-layout:fixed;
+}
+.lines thead th {
+  background:#f9fafb;
+  border-bottom:1px solid var(--line);
+  padding:4px 6px;
+  font:700 9pt/1 ui-sans-serif, system-ui;
+}
+.lines td {
+  border-bottom:1px solid var(--line);
+  padding:4px 6px;
+  vertical-align:top;
+}
+.lines tr:last-child td { border-bottom:0; }
+
+/* ---------- “Description of Service and Parts” look (optional) ---------- */
+/* If you wrap your narrative block with .svc-log, it will pick a tighter mono look */
+.svc-log { border:1px solid var(--line); border-radius:4px; margin-top:8px; overflow:hidden; }
+.svc-log .bar { background:var(--bar); border-bottom:1px solid var(--line); padding:5px 8px; font:700 10pt/1 ui-sans-serif; text-transform:uppercase; }
+.svc-log .body { padding:8px; font: 10pt/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space:pre-wrap; }
+.dotline { border-top:1px dotted var(--line); margin:6px 0; }
+
+/* ---------- Final row: Terms (left) + Totals (right) ---------- */
+.final-grid {
+  display:grid;
+  grid-template-columns: minmax(0,70%) minmax(0,30%);
+  gap:10px;
+  margin-top:10px;
+  align-items:start;
+}
+.final-grid > * { min-width:0; break-inside:auto; page-break-inside:auto; }
+
+/* Terms + signature */
+.terms {
+  border:1px solid var(--line);
+  border-radius:4px;
+  overflow:hidden;
+}
+.terms .h3 {
+  background:var(--bar);
+  border-bottom:1px solid var(--line);
+  padding:5px 8px;
+}
+.terms .body { padding:8px; }
+.terms .small { font-size:9pt; color:#374151; }
+.terms ul { margin:4px 0 0 1.1em; padding:0; }
+.terms li { margin:0 0 2px 0; }
+.signature { display:flex; gap:12px; align-items:center; margin:8px 0 0 0; }
+.sig-line { flex:1; height:1.1em; border-bottom:1px solid #111; }
+.sig-label { white-space:nowrap; color:#374151; font-size:10pt; }
+
+/* Totals box (BMW-ish columns) */
+.totals .table {
+  border:1px solid var(--line);
+  border-radius:4px;
+  overflow:hidden;
+  background:#fff;
+}
+.totals table {
+  width:100%;
+  border-collapse:collapse;
+  table-layout:fixed;
+}
+.totals thead th {
+  background:var(--bar);
+  border-bottom:1px solid var(--line);
+  padding:5px 6px;
+  font:700 9pt/1 ui-sans-serif;
+  text-transform:uppercase;
+}
+.totals colgroup col:first-child { width:60%; }
+.totals colgroup col:last-child  { width:40%; }
+.totals td {
+  padding:6px;
+  border-bottom:1px solid var(--line);
+  white-space:normal; overflow:hidden; text-overflow:ellipsis;
+}
+.totals tr:last-child td { border-bottom:0; }
+.totals .label { text-align:right; font-weight:700; }
+.totals .value { text-align:right; font-weight:700; }
+
+/* Make “TOTAL” feel like the BMW box bottom emphasis */
+.totals tfoot td.value {
+  font-size:11pt;
+  border-top:1px solid var(--ink);
+}
+
+/* ---------- Page-breaking niceties ---------- */
+.sheet * { word-break: break-word; orphans:2; widows:2; }
+.item, .svc-log, .terms, .totals { page-break-inside:auto; break-inside:auto; }
+
+/* ---------- Compatibility aliases (used by wo-print.js) ---------- */
+.print-head .h3 { font: 700 10.5pt/1.2 ui-sans-serif; }
+.h3 + .muted { color: var(--muted); }
+
+/* ---------- Optional narrow variant (if needed later) ---------- */
+@media print {
+  .sheet.narrow { max-width: 7.7in; }
+}
+.table td.label { text-align: left; }
+.table td.value { text-align: right; font-variant-numeric: tabular-nums; }
+.table td.value .ann { opacity: .85; margin-left: 6px; }

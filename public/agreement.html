@@ -1,0 +1,893 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Agreement</title>
+  <link rel="stylesheet" href="/public/styles.css">
+  <style>
+    /* minimal local helpers */
+    .page {
+      max-width: 1100px;
+      margin: 14px auto 24px;
+      padding: 0 12px;
+    }
+
+    .row-right {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .muted-sm {
+      color: var(--muted);
+      font-size: var(--fs-12, 12px);
+    }
+
+    /* 2-col Customer/Vehicle grid */
+    .kv-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px 24px;
+    }
+
+    .kv {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .kv .k {
+      font-size: var(--fs-12, 12px);
+      color: var(--muted);
+    }
+
+    .kv .v {
+      font-weight: 600;
+      word-break: break-word;
+      min-height: 20px;
+    }
+
+    @media (max-width: 720px) {
+      .kv-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Terms full width; preserve line breaks */
+    .terms-box {
+      white-space: pre-wrap;
+      display: block;
+      width: 100%;
+      max-width: 100%;
+    }
+
+    /* Signature */
+    .sig-canvas {
+      width: 100%;
+      height: 180px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      touch-action: none;
+    }
+
+    .sig-img {
+      width: 100%;
+      max-height: 220px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fff;
+      object-fit: contain;
+    }
+
+    /* Checkboxes alignment / sizing (override global input width:100% rules) */
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      user-select: none;
+      cursor: pointer;
+    }
+
+    .check-row input[type="checkbox"] {
+      width: auto !important;
+      inline-size: auto !important;
+      min-width: 16px;
+      height: 16px;
+      flex: 0 0 16px;
+      margin: 0;
+      appearance: auto;
+      transform: translateY(1px);
+    }
+
+    .check-row span {
+      flex: 1;
+    }
+
+    /* Signed details */
+    .signed-lines {
+      white-space: pre-line;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size: var(--fs-12, 12px);
+      color: var(--muted);
+    }
+
+    /* Signed banner */
+    .signed-banner {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .signed-banner .left {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .btn[disabled] {
+      opacity: .55;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+
+    /* Required badge */
+    .req {
+      font-size: 11px;
+      color: var(--accent, #c00);
+      margin-left: 6px;
+    }
+
+    /* =========================================================
+       PRINT / PDF STYLES (smaller, compact professional layout)
+       ========================================================= */
+    @media print {
+      @page {
+        size: Letter;
+        margin: 0.4in;
+      }
+
+      html, body {
+        background: #fff !important;
+        color: #000 !important;
+        font-size: 10pt !important;
+        line-height: 1.25 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+
+      .no-print,
+      button,
+      .btn,
+      .btn-ghost,
+      #status,
+      #sigHint,
+      .req {
+        display: none !important;
+      }
+
+      * {
+        box-shadow: none !important;
+        text-shadow: none !important;
+        filter: none !important;
+      }
+
+      .page {
+        max-width: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+
+      .card {
+        background: #fff !important;
+        border: 1px solid #333 !important;
+        border-radius: 0 !important;
+        padding: 7pt 9pt !important;
+        margin: 0 0 7pt 0 !important;
+        break-inside: auto;
+        page-break-inside: auto;
+      }
+
+      #shopCard {
+        border-left: 0 !important;
+        border-right: 0 !important;
+        border-top: 0 !important;
+        border-bottom: 2px solid #000 !important;
+        padding-bottom: 6pt !important;
+        margin-bottom: 9pt !important;
+      }
+
+      #shopCard,
+      #signCard,
+      #dtpInputs,
+      #dtpDisplay {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+      }
+
+      h2 {
+        font-size: 13.5pt !important;
+        margin: 0 0 3pt 0 !important;
+        font-weight: 700 !important;
+      }
+
+      h3 {
+        font-size: 10pt !important;
+        margin: 0 0 5pt 0 !important;
+        font-weight: 700 !important;
+        text-transform: uppercase;
+        letter-spacing: 0.02em;
+      }
+
+      .muted-sm,
+      .kv .k {
+        font-size: 8.5pt !important;
+        color: #333 !important;
+      }
+
+      .kv .v {
+        font-size: 10pt !important;
+        font-weight: 600 !important;
+        min-height: auto !important;
+      }
+
+      .kv-grid {
+        gap: 4pt 12pt !important;
+      }
+
+      label {
+        font-size: 9pt !important;
+        color: #000 !important;
+      }
+
+      input {
+        font-size: 10pt !important;
+        border: 1px solid #999 !important;
+        border-radius: 0 !important;
+        padding: 3pt 5pt !important;
+        background: #fff !important;
+        color: #000 !important;
+      }
+
+      input::placeholder {
+        color: #777 !important;
+      }
+
+      .sig-canvas,
+      .sig-img {
+        border: 1px solid #000 !important;
+        border-radius: 0 !important;
+        height: 120pt !important;
+        max-height: none !important;
+      }
+
+      .signed-lines {
+        font-size: 8.5pt !important;
+        color: #000 !important;
+      }
+
+      a, a:visited {
+        color: #000 !important;
+        text-decoration: none !important;
+      }
+
+      .check-row {
+        font-size: 9.5pt !important;
+      }
+
+      .check-row input[type="checkbox"] {
+        transform: none !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="page">
+    <!-- Toolbar -->
+    <div class="card no-print row-right">
+      <button class="btn" id="btnPrint" disabled title="Print available after signing, on desktop only">Print</button>
+    </div>
+
+    <!-- Shop Header -->
+    <div class="card" id="shopCard">
+      <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:flex-start">
+        <div>
+          <h2 id="shopName" style="margin:0 0 2px 0">Shop Name</h2>
+          <div id="shopLegal" class="muted-sm"></div>
+          <div id="shopAddr" class="muted-sm"></div>
+        </div>
+        <div style="text-align:right">
+          <div id="shopPhone" class="muted-sm"></div>
+          <div id="shopEmail" class="muted-sm"></div>
+          <div id="shopWebsite" class="muted-sm"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Heading -->
+    <div class="card">
+      <h2 id="docTitle" style="margin:0 0 4px 0">Agreement</h2>
+      <div id="docMeta" class="muted-sm">—</div>
+    </div>
+
+    <!-- Customer / Vehicle -->
+    <div class="card">
+      <h3 class="muted-sm" style="margin:0 0 6px 0">Customer / Vehicle</h3>
+      <div class="kv-grid">
+        <div class="kv">
+          <div class="k">Customer Name</div>
+          <div class="v" id="cName">—</div>
+        </div>
+        <div class="kv">
+          <div class="k">Email</div>
+          <div class="v" id="cEmail">—</div>
+        </div>
+        <div class="kv">
+          <div class="k">Phone</div>
+          <div class="v" id="cPhone">—</div>
+        </div>
+        <div class="kv">
+          <div class="k">Address</div>
+          <div class="v" id="cAddr">—</div>
+        </div>
+        <div class="kv">
+          <div class="k">License Plate #</div>
+          <div class="v" id="vPlate">—</div>
+        </div>
+        <div class="kv">
+          <div class="k">Claim / Estimate ID</div>
+          <div class="v" id="vClaim">—</div>
+        </div>
+        <div class="kv">
+          <div class="k">Make</div>
+          <div class="v" id="vMake">—</div>
+        </div>
+        <div class="kv">
+          <div class="k">Model</div>
+          <div class="v" id="vModel">—</div>
+        </div>
+        <div class="kv">
+          <div class="k">Year</div>
+          <div class="v" id="vYear">—</div>
+        </div>
+        <div class="kv">
+          <div class="k">Color</div>
+          <div class="v" id="vColor">—</div>
+        </div>
+        <div class="kv">
+          <div class="k">Mileage</div>
+          <div class="v" id="vMiles">—</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Direction to Pay inputs -->
+    <div class="card" id="dtpInputs" style="display:none">
+      <h3 class="muted-sm" style="margin:0 0 6px 0">Insurance</h3>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <label>Insurance Company <span class="req">(required)</span>
+          <input id="insCompany" placeholder="e.g., Geico" aria-required="true" />
+        </label>
+        <label>Claim # <span class="req">(required)</span>
+          <input id="claimNumber" placeholder="e.g., 1234567890" aria-required="true" />
+        </label>
+      </div>
+    </div>
+
+    <!-- Terms -->
+    <div class="card">
+      <h3 id="termsTitle" class="muted-sm" style="margin:0 0 6px 0">Terms</h3>
+      <div id="termsText" class="terms-box">—</div>
+    </div>
+
+    <!-- Agreement & Signature -->
+    <div class="card" id="signCard">
+      <!-- UNSIGNED -->
+      <div id="signControls">
+        <label class="check-row" id="agreeWrap">
+          <input id="agreeChk" type="checkbox" aria-required="true">
+          <span>I agree to the terms above <span class="req">(required)</span></span>
+        </label>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px">
+          <label>Signer Name <span class="req">(required)</span>
+            <input id="signerName" placeholder="Type your full name" aria-required="true" />
+          </label>
+          <label>Signer Email <span class="muted-sm">(optional)</span>
+            <input id="signerEmail" type="email" placeholder="email@example.com" />
+          </label>
+        </div>
+
+        <div style="margin-top:8px">
+          <div class="muted-sm" style="margin:0 0 6px 0">Signature <span class="req">(required)</span></div>
+          <canvas id="sig" class="sig-canvas" aria-label="Signature pad"></canvas>
+          <div style="display:flex;gap:10px;align-items:center;margin-top:6px">
+            <button class="btn-ghost" id="btnClear" type="button">Clear</button>
+            <div id="sigHint" class="muted-sm">Please sign inside the box.</div>
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:12px;margin-top:10px">
+          <label class="check-row" style="margin:0">
+            <input id="emailCopy" type="checkbox" checked>
+            <span>Email me a copy</span>
+          </label>
+          <div style="flex:1"></div>
+          <button class="btn" id="btnSign" disabled>Sign & Submit</button>
+        </div>
+      </div>
+
+      <!-- SIGNED / LOCKED -->
+      <div id="signedView" style="display:none">
+        <div class="signed-banner">
+          <div class="left">
+            <div id="agreedLine" class="muted-sm">Terms were agreed to on —.</div>
+            <div id="alreadyLine" class="muted-sm">Already signed</div>
+          </div>
+          <button class="btn" id="alreadyBtn" disabled>Already signed</button>
+        </div>
+
+        <!-- DTP read-only display -->
+        <div id="dtpDisplay" style="display:none; margin:0 0 8px 0">
+          <h3 class="muted-sm" style="margin:0 0 6px 0">Insurance</h3>
+          <div class="kv-grid">
+            <div class="kv">
+              <div class="k">Insurance Company</div>
+              <div class="v" id="dtpCompany">—</div>
+            </div>
+            <div class="kv">
+              <div class="k">Claim #</div>
+              <div class="v" id="dtpClaim">—</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="muted-sm" style="margin:8px 0 6px 0">Signature</div>
+        <img id="sigImg" class="sig-img" alt="Signature">
+        <div id="signedDetails" class="signed-lines" style="margin-top:8px"></div>
+      </div>
+
+      <div id="status" class="muted-sm" style="margin-top:8px">—</div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const qs = new URLSearchParams(location.search);
+      const token = qs.get('token') || '';
+      const lockParam = qs.get('lock') === '1';
+
+      const byId = (id) => document.getElementById(id);
+      const setText = (id, val) => {
+        const el = byId(id);
+        if (el) el.textContent = (val && String(val).trim()) || '—';
+      };
+
+      const btnPrint = byId('btnPrint');
+      const btnSign = byId('btnSign');
+      const btnClear = byId('btnClear');
+
+      const agreeChk = byId('agreeChk');
+      const signerName = byId('signerName');
+      const signerEmail = byId('signerEmail');
+      const emailCopy = byId('emailCopy');
+
+      const sigCanvas = byId('sig');
+      const sigHint = byId('sigHint');
+      const statusEl = byId('status');
+
+      const signControls = byId('signControls');
+      const signedView = byId('signedView');
+      const sigImg = byId('sigImg');
+      const signedDetails = byId('signedDetails');
+      const agreedLine = byId('agreedLine');
+
+      const dtpInputs = byId('dtpInputs');
+      const insCompany = byId('insCompany');
+      const claimNumber = byId('claimNumber');
+
+      const dtpDisplay = byId('dtpDisplay');
+      const dtpCompany = byId('dtpCompany');
+      const dtpClaim = byId('dtpClaim');
+
+      let agreement = null;
+      let isLocked = false;
+      let sigDirty = false;
+      let savedSig = '';
+
+      const mobileMQ = window.matchMedia('(max-width: 720px)');
+
+      // -----------------------------
+      // Time helpers: display LOCAL,
+      // assume server sends UTC.
+      // -----------------------------
+      function toUtcDate(input) {
+        if (!input) return null;
+        let s = String(input).trim();
+        if (!s) return null;
+
+        // "YYYY-MM-DD HH:mm:ss" or "YYYY-MM-DDTHH:mm:ss" (no TZ) => treat as UTC
+        if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?$/.test(s) && !/[zZ]|[+\-]\d{2}:?\d{2}$/.test(s)) {
+          s = s.replace(' ', 'T') + 'Z';
+        }
+
+        const d = new Date(s);
+        if (isNaN(d.getTime())) return null;
+        return d;
+      }
+
+      function fmtLocal(input) {
+        const d = toUtcDate(input);
+        if (!d) return '';
+        try {
+          return new Intl.DateTimeFormat(undefined, {
+            year: 'numeric',
+            month: 'short',
+            day: '2-digit',
+            hour: 'numeric',
+            minute: '2-digit',
+            hour12: true,
+            timeZoneName: 'short'
+          }).format(d);
+        } catch {
+          return d.toLocaleString();
+        }
+      }
+
+      function normalizeSig(sig) {
+        if (!sig) return '';
+        const s = String(sig).trim();
+        if (s.startsWith('data:')) return s;
+        if (/^https?:\/\//i.test(s)) return s;
+        if (/^[A-Za-z0-9+/=\s]+$/.test(s))
+          return 'data:image/png;base64,' + s.replace(/\s+/g, '');
+        return '';
+      }
+
+      function fmtAddr(a) {
+        if (!a) return '';
+        if (typeof a === 'string') return a;
+        return [a.street || a.addr1 || a.address1 || a.line1, a.city, a.state, a.zip]
+          .filter(Boolean).join(', ');
+      }
+
+      function setShopHeader(shop) {
+        setText('shopName', shop.legalName || shop.name || '—');
+        const legal = shop.legalName ? '(' + (shop.name || '') + ')' : (shop.name || '');
+        setText('shopLegal', legal);
+        setText('shopAddr', shop.address || fmtAddr(shop.address));
+        setText('shopPhone', shop.phone || '');
+        setText('shopEmail', shop.email || '');
+        setText('shopWebsite', shop.website || '');
+      }
+
+      function setCustomerVehicle(a) {
+        setText('cName', a.customerName);
+        setText('cEmail', a.customerEmail);
+        setText('cPhone', a.customerPhone);
+        setText('cAddr', a.customerAddress);
+
+        const v = a.vehicle || {};
+        const plate = [v.plate, v.plate_state].filter(Boolean).join(' ');
+        setText('vPlate', plate || '—');
+        setText('vMake', v.make);
+        setText('vModel', v.model);
+        setText('vYear', v.year);
+        setText('vColor', v.color);
+        setText('vMiles', (v.odometer != null ? String(v.odometer) : '—'));
+        setText('vClaim', a.claimNumber || '—');
+
+        if (signerEmail && !signerEmail.value && a.customerEmail) signerEmail.value = a.customerEmail;
+      }
+
+      function setHeading(a) {
+        const title = (a.type === 'direction_to_pay') ? 'Direction to Pay' : 'Repair Agreement';
+        byId('docTitle').textContent = title;
+
+        const meta = [];
+        if (a.id) meta.push('Agreement: ' + a.id);
+        if (a.type) meta.push('Type: ' + (a.type === 'direction_to_pay' ? 'Direction to Pay' : 'Repair'));
+        if (a.sentAt) meta.push('Sent: ' + (fmtLocal(a.sentAt) || a.sentAt));
+        if (a.signedAt) meta.push('Signed: ' + (fmtLocal(a.signedAt) || a.signedAt));
+
+        byId('docMeta').textContent = meta.join('  •  ') || '—';
+      }
+
+      function buildSignedLines(a) {
+        const sm = a.signMeta || a.signmeta || {};
+        const atUtc = a.signedAt || sm.signedAt || '';
+        const atLocal = fmtLocal(atUtc) || atUtc || '—';
+
+        const theBy = sm.signerName || a.customerName || '';
+        const em = sm.signerEmail || a.customerEmail || '';
+        const ip = sm.ip || '';
+        const ua = sm.ua || '';
+
+        const lines = [
+          'Signed at: ' + atLocal,
+          'Signed by: ' + (theBy || '—'),
+          'Email: ' + (em || '—'),
+          'IP: ' + (ip || '—'),
+          'Device: ' + (ua || '—'),
+        ];
+        return { text: lines.join('\n'), atLocal };
+      }
+
+      function applyPrintAvailability() {
+        const isMobile = mobileMQ.matches;
+        const canPrint = isLocked && !isMobile;
+        btnPrint.disabled = !canPrint;
+
+        if (isMobile) btnPrint.title = 'Print is disabled on mobile. Please use desktop.';
+        else if (!isLocked) btnPrint.title = 'Print is available once the agreement is saved/signed.';
+        else btnPrint.title = 'Print saved agreement';
+      }
+
+      // ---- Signature Pad ----
+      const ctx = sigCanvas.getContext('2d', { willReadFrequently: true });
+
+      function resizeCanvas() {
+        const rect = sigCanvas.getBoundingClientRect();
+        const scale = window.devicePixelRatio || 1;
+        sigCanvas.width = Math.floor(rect.width * scale);
+        sigCanvas.height = Math.floor(180 * scale);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, sigCanvas.width, sigCanvas.height);
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, sigCanvas.width, sigCanvas.height);
+        ctx.lineWidth = Math.max(2, 2 * scale);
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = '#000';
+
+        if (!isLocked && savedSig) {
+          const img = new Image();
+          img.onload = () => ctx.drawImage(img, 0, 0, sigCanvas.width, sigCanvas.height);
+          img.src = savedSig;
+        }
+      }
+
+      function pos(e) {
+        const r = sigCanvas.getBoundingClientRect();
+        if (e.touches && e.touches.length) {
+          const t = e.touches[0]; return { x: t.clientX - r.left, y: t.clientY - r.top };
+        }
+        return { x: e.clientX - r.left, y: e.clientY - r.top };
+      }
+
+      let drawing = false, last = null;
+      function start(e) { if (isLocked) return; drawing = true; last = pos(e); e.preventDefault(); }
+      function move(e) {
+        if (!drawing || isLocked) return;
+        const p = pos(e);
+        const scale = window.devicePixelRatio || 1;
+        ctx.beginPath();
+        ctx.moveTo(last.x * scale, last.y * scale);
+        ctx.lineTo(p.x * scale, p.y * scale);
+        ctx.stroke();
+        last = p; sigDirty = true; updateButton(); e.preventDefault();
+      }
+      function end() { drawing = false; }
+
+      function clearSig() {
+        ctx.clearRect(0, 0, sigCanvas.width, sigCanvas.height);
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, sigCanvas.width, sigCanvas.height);
+        sigDirty = false;
+        savedSig = '';
+        updateButton();
+      }
+
+      function setDTPDisplay(a) {
+        if (a.type === 'direction_to_pay') {
+          setText('dtpCompany', a.insuranceCompany || '');
+          setText('dtpClaim', a.claimNumber || '');
+          dtpDisplay.style.display = '';
+        } else {
+          dtpDisplay.style.display = 'none';
+        }
+      }
+
+      function renderSignedState(locked, a) {
+        isLocked = !!locked;
+
+        if (isLocked) {
+          signControls.style.display = 'none';
+          signedView.style.display = '';
+
+          if (savedSig && sigImg) sigImg.src = savedSig;
+
+          const { text, atLocal } = buildSignedLines(a || {});
+          if (signedDetails) signedDetails.textContent = text;
+          if (agreedLine) agreedLine.textContent = 'Terms were agreed to on ' + (atLocal || '—') + '.';
+
+          setDTPDisplay(a || {});
+          statusEl.textContent = '';
+          statusEl.style.display = 'none';
+
+          btnClear.disabled = true;
+          btnSign.disabled = true;
+          signerName.disabled = true;
+          signerEmail.disabled = true;
+          emailCopy.disabled = true;
+          if (insCompany) insCompany.disabled = true;
+          if (claimNumber) claimNumber.disabled = true;
+
+          sigCanvas.style.display = 'none';
+          dtpInputs.style.display = 'none';
+          if (sigHint) sigHint.textContent = 'Signed — locked';
+        } else {
+          signControls.style.display = '';
+          signedView.style.display = 'none';
+          sigCanvas.style.display = '';
+          setDTPDisplay({ type: '' });
+
+          statusEl.style.display = '';
+          statusEl.textContent =
+            'To sign: check “I agree”, type your name, add insurance details (for DTP), and draw your signature. Print becomes available after signing.';
+        }
+
+        applyPrintAvailability();
+      }
+
+      function updateButton() {
+        if (isLocked) {
+          btnSign.disabled = true;
+          return;
+        }
+
+        const haveAgree = !!agreeChk.checked;
+        const haveName = !!(signerName.value && signerName.value.trim());
+        const haveSig = !!sigDirty;
+
+        const needDTP = agreement && agreement.type === 'direction_to_pay';
+        const haveCompany = !needDTP || (insCompany && insCompany.value.trim());
+        const haveClaim = !needDTP || (claimNumber && claimNumber.value.trim());
+
+        const ok = haveAgree && haveName && haveSig && haveCompany && haveClaim;
+        btnSign.disabled = !ok;
+
+        const missing = [];
+        if (!haveAgree) missing.push('agree to terms');
+        if (!haveName) missing.push('enter your name');
+        if (!haveSig) missing.push('add a signature');
+        if (!haveCompany && needDTP) missing.push('insurance company');
+        if (!haveClaim && needDTP) missing.push('claim #');
+
+        statusEl.textContent = missing.length ? ('Required: ' + missing.join(', ') + '.') : '';
+      }
+
+      async function loadAgreement() {
+        if (!token) { statusEl.textContent = 'Missing token'; return; }
+        try {
+          const r = await fetch('/api/agreements.php?token=' + encodeURIComponent(token) + '&t=' + Date.now(), {
+            credentials: 'same-origin',
+            cache: 'no-store'
+          });
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+
+          const a = await r.json();
+          agreement = a;
+
+          setShopHeader(a.shop || {});
+          setHeading(a);
+          setCustomerVehicle(a);
+
+          byId('termsTitle').textContent = a.termsTitle || 'Terms';
+          byId('termsText').textContent = a.termsText || a.terms || '—';
+
+          if (a.type === 'direction_to_pay' && a.status !== 'signed' && !lockParam) {
+            dtpInputs.style.display = '';
+            if (a.insuranceCompany) insCompany.value = a.insuranceCompany;
+            if (a.claimNumber) claimNumber.value = a.claimNumber;
+          } else {
+            dtpInputs.style.display = 'none';
+          }
+
+          savedSig = normalizeSig(a.signatureDataUrl || a.signature || a.signature_data || '');
+
+          const isSignedStatus = String(a.status || '').toLowerCase() === 'signed';
+          const shouldLock = isSignedStatus || !!a.signedAt || !!savedSig || lockParam;
+
+          renderSignedState(shouldLock, a);
+          resizeCanvas();
+
+          if (!shouldLock) updateButton();
+        } catch (err) {
+          statusEl.textContent = 'Failed to load';
+          applyPrintAvailability();
+        }
+      }
+
+      async function sign() {
+        if (!agreement || btnSign.disabled) return;
+
+        if (agreement.type === 'direction_to_pay') {
+          if (!insCompany.value.trim() || !claimNumber.value.trim()) {
+            statusEl.textContent = 'Insurance company and claim # are required.';
+            updateButton();
+            return;
+          }
+        }
+
+        const dataURL = sigCanvas.toDataURL('image/png');
+
+        const payload = {
+          action: 'sign',
+          token: token,
+          signerName: signerName.value.trim(),
+          signerEmail: signerEmail.value.trim(),
+          signatureDataUrl: dataURL
+        };
+        if (agreement.type === 'direction_to_pay') {
+          payload.insuranceCompany = insCompany.value.trim();
+          payload.claimNumber = claimNumber.value.trim();
+        }
+        if (emailCopy && emailCopy.checked) payload.sendEmailCopy = true;
+
+        btnSign.disabled = true;
+        statusEl.textContent = 'Submitting…';
+
+        try {
+          const r = await fetch('/api/agreements.php', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+
+          const j = await r.json();
+          savedSig = normalizeSig(j.signatureDataUrl || j.signature || j.signature_data || dataURL);
+
+          await loadAgreement(); // refresh from server (UTC stored, local displayed)
+        } catch (err) {
+          statusEl.textContent = 'Error: ' + (err.message || 'failed');
+          btnSign.disabled = false;
+          applyPrintAvailability();
+        }
+      }
+
+      // ---- wire up ----
+      btnPrint.addEventListener('click', async () => {
+        if (btnPrint.disabled) return;
+        await loadAgreement();          // ensure saved/server truth and local time render before print
+        if (!btnPrint.disabled) window.print();
+      });
+
+      agreeChk.addEventListener('change', updateButton);
+      signerName.addEventListener('input', updateButton);
+      signerEmail.addEventListener('input', updateButton);
+      if (insCompany) insCompany.addEventListener('input', updateButton);
+      if (claimNumber) claimNumber.addEventListener('input', updateButton);
+
+      window.addEventListener('resize', () => {
+        resizeCanvas();
+        applyPrintAvailability();
+      });
+      mobileMQ.addEventListener('change', applyPrintAvailability);
+
+      sigCanvas.addEventListener('mousedown', start);
+      sigCanvas.addEventListener('mousemove', move);
+      window.addEventListener('mouseup', end);
+      sigCanvas.addEventListener('touchstart', start, { passive: false });
+      sigCanvas.addEventListener('touchmove', move, { passive: false });
+      sigCanvas.addEventListener('touchend', end);
+
+      btnClear.addEventListener('click', (e) => { e.preventDefault(); if (!isLocked) clearSig(); });
+      btnSign.addEventListener('click', (e) => { e.preventDefault(); sign(); });
+
+      // init
+      resizeCanvas();
+      applyPrintAvailability();
+      loadAgreement();
+    })();
+  </script>
+</body>
+
+</html>

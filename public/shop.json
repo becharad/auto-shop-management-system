@@ -1,0 +1,50 @@
+{
+    "name": "ReliaPro Demo Shop",
+    "legalName": "ReliaPro, LLC",
+    "phone": "(555) 123-4567",
+    "email": "service@example.com",
+    "website": "https://example.com",
+    "taxId": "00-0000000",
+    "addr1": "123 Main St",
+    "city": "Anytown",
+    "state": "ST",
+    "zip": "00000",
+    "country": "USA",
+    "tz": "America/New_York",
+    "taxRate": 8,
+    "laborRate": 120,
+    "payments": {
+        "payCard": true,
+        "payCash": true,
+        "payACH": false,
+        "payFin": false
+    },
+    "hours": {
+        "Mon": {
+            "open": "08:30",
+            "close": "17:30"
+        },
+        "Tue": {
+            "open": "08:30",
+            "close": "17:30"
+        },
+        "Wed": {
+            "open": "08:30",
+            "close": "17:30"
+        },
+        "Thu": {
+            "open": "08:30",
+            "close": "17:30"
+        },
+        "Fri": {
+            "open": "08:30",
+            "close": "17:30"
+        },
+        "Sat": {
+            "open": "09:00",
+            "close": "13:00"
+        },
+        "Sun": {}
+    },
+    "invoiceFooter": "Thank you for your business!"
+}

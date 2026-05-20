@@ -1,0 +1,45 @@
+{
+  "$id": "https://reliapro/schemas/inspection-step-config.json",
+  "type": "object",
+  "properties": {
+    "hint": { "type": "string" },
+    "placeholder": { "type": "string" },
+    "referenceMedia": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": { "enum": ["image", "video"] },
+          "uri": { "type": "string" },
+          "title": { "type": "string" }
+        },
+        "required": ["kind", "uri"]
+      }
+    },
+    "unit": { "type": "string" },
+    "min": { "type": "number" },
+    "max": { "type": "number" },
+    "decimals": { "type": "integer", "minimum": 0, "maximum": 6 },
+    "multiline": { "type": "boolean" },
+    "maxLength": { "type": "integer", "minimum": 1 },
+    "regex": { "type": "string" },
+    "multiple": { "type": "boolean" },
+    "requireAll": { "type": "boolean" },
+    "count": { "type": "integer", "minimum": 1 },
+    "minCount": { "type": "integer", "minimum": 0 },
+    "maxCount": { "type": "integer", "minimum": 1 },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "idx": { "type": "integer", "minimum": 1 },
+          "text": { "type": "string" }
+        },
+        "required": ["idx", "text"]
+      }
+    },
+    "symbologies": { "type": "array", "items": { "type": "string" } },
+    "mustMatch": { "type": "string" }
+  }
+}

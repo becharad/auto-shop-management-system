@@ -1,0 +1,691 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <script>const API = "/api";</script>
+  <base href="/public/">
+  <script src="/public/auth_guard.js"></script>
+  <link rel="icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%230066ff'/%3E%3Ctext x='32' y='39' font-size='28' text-anchor='middle' fill='white' font-family='Arial,Helvetica,sans-serif'%3ER%3C/text%3E%3C/svg%3E">
+
+  <meta charset="utf-8" />
+  <title>ReliaPro — Asset</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+
+  <!-- Helpers -->
+  <script>
+    window.$ = (id) => document.getElementById(id);
+    window.noStoreUrl = (url) => url + (url.includes('?') ? '&' : '?') + '_ts=' + Date.now();
+    window.esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    window.escAttr = (s) => String(s ?? '').replace(/"/g, '&quot;');
+       function normalizeMediaUrl(u) {
+    if (!u) return "";
+    const s = String(u).trim();
+    if (/^https?:\/\//i.test(s)) return s; // absolute
+    if (s.startsWith("/")) return s;       // already root-relative (/data/uploads/.. is correct)
+    return "/" + s.replace(/^(\.\/|(\.\.\/)+)/, ""); // make root-relative
+  }
+
+  // Pick the best image field from the asset payload.
+  function pickImageUrl(asset) {
+    // Try camelCase, then snake_case, then legacy 'image'
+    const raw = asset?.imageUrl ?? asset?.image_url ?? asset?.image ?? "";
+    return normalizeMediaUrl(raw);
+  }
+  </script>
+
+  <!-- QR -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <!-- Drawers / pickers -->
+  <script src="/public/asset-drawer.js"></script>
+  <script src="/public/inspection-drawer.js"></script>
+  <script src="/public/inspection-result-drawer.js"></script>
+
+  <!-- Topbar behaviors (theme + drawers) -->
+  <script src="/public/topbar.js" defer></script>
+
+  <!-- WO modal -->
+  <script src="wo-modal.js"></script>
+
+  <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+  <div class="container">
+    <!-- Reusable Top Bar (auto-mounted by topbar.js) -->
+    <div data-relia-topbar data-brand-text="ReliaPro" data-brand-badge="Pro"></div>
+
+    <!-- Header card with actions -->
+    <section id="headerCard" class="card">
+      <div class="header-line">
+        <div class="title-line">
+          <button id="btnShare" class="btn icon-btn" title="Share this asset" aria-label="Share">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M14 3h7v7h-2V6.414l-7.793 7.793-1.414-1.414L17.586 5H14V3Z"></path>
+              <path d="M5 5h7v2H7v10h10v-5h2v7H5V5Z"></path>
+            </svg>
+          </button>
+          <h2 id="assetName"
+            style="margin:0;font-size:var(--fs-20);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+            Asset</h2>
+        </div>
+
+        <div class="actions" id="actionsCluster">
+          <!-- Mobile: dropdown trigger -->
+          <button id="actionsToggle" class="btn btn-ghost" aria-haspopup="menu" aria-expanded="false">
+            Actions
+          </button>
+          <div class="actions-menu" id="actionsMenu" role="menu" aria-label="Asset actions">
+            <button id="mActionEdit" class="btn menu-item" role="menuitem">Edit</button>
+            <button id="mActionWO" class="btn menu-item" role="menuitem">+ Create Work Order</button>
+            <button id="mActionInspection" class="btn menu-item" role="menuitem">Create Inspection</button>
+          </div>
+
+          <!-- Desktop: inline buttons -->
+          <div class="inline-actions">
+            <a id="editLink" class="btn">Edit</a>
+            <button id="btnCreateWO" class="btn">+ Create Work Order</button>
+            <button id="btnCreateInspection" class="btn">Create Inspection</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tabs -->
+    <section class="tabs">
+      <div class="tab-head">
+        <button id="tab-overview" class="tab-btn active" onclick="switchTab('overview')">Overview</button>
+        <button id="tab-work" class="tab-btn" onclick="switchTab('work')">Work Orders</button>
+        <button id="tab-inspections" class="tab-btn" onclick="switchTab('inspections')">Inspections</button>
+      </div>
+
+      <!-- OVERVIEW -->
+     <!-- OVERVIEW -->
+<div id="panel-overview" class="tab-body">
+  <section class="grid two-col">
+    <!-- LEFT: Details (incl. Image) -->
+    <div class="card">
+      <h3 style="margin:0 0 8px 0;font-size:var(--fs-16);color:var(--muted)">Details</h3>
+
+      <div id="detailsCard">
+        <div class="row span2">
+          <div class="label">Owner(s)</div>
+          <div id="owner" class="value">
+            <div id="ownerChips" class="chip-list"></div>
+          </div>
+        </div>
+
+        <!-- Identity -->
+        <div class="row"><div class="label">Asset ID</div><div id="assetId" class="value mono">—</div></div>
+        <div class="row"><div class="label">Name</div><div id="name" class="value">—</div></div>
+        
+        <!-- Vehicle core -->
+        <div class="row"><div class="label">Year</div><div id="year" class="value">—</div></div>
+        <div class="row"><div class="label">Make</div><div id="make" class="value">—</div></div>
+        <div class="row"><div class="label">Model</div><div id="model" class="value">—</div></div>
+        <div class="row"><div class="label">Trim</div><div id="trim" class="value">—</div></div>
+        <div class="row"><div class="label">Engine</div><div id="engine" class="value">—</div></div>
+        <div class="row"><div class="label">Transmission</div><div id="transmission" class="value">—</div></div>
+        <div class="row"><div class="label">Drivetrain</div><div id="drivetrain" class="value">—</div></div>
+
+        <!-- Identification -->
+        <div class="row"><div class="label">VIN</div><div id="vin" class="value mono">—</div></div>
+        <div class="row"><div class="label">Plate</div><div id="plate" class="value mono">—</div></div>
+        <div class="row"><div class="label">State/Prov</div><div id="plateState" class="value">—</div></div>
+
+        <!-- Condition / appearance -->
+        <div class="row"><div class="label">Color</div><div id="color" class="value">—</div></div>
+        <div class="row"><div class="label">Fuel</div><div id="fuel" class="value">—</div></div>
+        <div class="row"><div class="label">Odometer</div><div id="odometer" class="value">—</div></div>
+        <div class="row"><div class="label">Unit #</div><div id="unitNo" class="value">—</div></div>
+      </div>
+
+      <h3 style="margin:12px 0 8px 0;font-size:var(--fs-16);color:var(--muted)">Image</h3>
+      <div class="asset-image"><div id="assetimage" aria-label="Asset Image"></div></div>
+    </div>
+
+    <!-- RIGHT: Documents -->
+    <div class="card">
+      <h3 style="margin:0 0 8px 0;font-size:var(--fs-16);color:var(--muted)">Documents</h3>
+      <div id="docsList" class="doc-list"></div>
+    </div>
+  </section>
+</div>
+
+
+      <!-- WORK ORDERS -->
+      <div id="panel-work" class="tab-body" style="display:none">
+        <section class="card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+            <h3 style="margin:0;font-size:var(--fs-16);color:var(--muted)">Work Orders</h3>
+            <label class="muted"
+              style="display:flex;gap:10px;align-items:center;padding:6px 10px;border:1px solid var(--border);border-radius:10px;background:var(--panel)">
+              <input id="toggleClosed" type="checkbox" />
+              <span>Show closed</span>
+            </label>
+          </div>
+          <div id="woList" class="wo-list" style="margin-top:8px"></div>
+        </section>
+      </div>
+
+      <!-- INSPECTIONS -->
+      <div id="panel-inspections" class="tab-body" style="display:none">
+        <section class="card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+            <h3 style="margin:0;font-size:var(--fs-16);color:var(--muted)">Inspections</h3>
+            <button id="btnRefreshIns" class="btn">Refresh</button>
+          </div>
+          <div id="insList" class="wo-list" style="margin-top:8px"></div>
+        </section>
+      </div>
+    </section>
+
+    <footer>© <span id="year"></span> ReliaPro</footer>
+  </div>
+
+  <!-- Share modal -->
+  <div id="shareModal" class="modal" aria-modal="true" role="dialog" aria-labelledby="shareTitle">
+    <div class="modal-content">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <h3 id="shareTitle" style="margin:0">Share</h3>
+        <button id="shareClose" class="btn">Close</button>
+      </div>
+
+      <div style="margin-top:12px;display:flex;gap:12px;align-items:center;flex-direction:column">
+        <div id="shareQr"></div>
+        <div class="share-link-row">
+          <input id="shareLink" type="text" readonly aria-label="Page link" />
+          <button id="shareCopy" class="btn">Copy link</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+
+
+    async function renderOwner(asset) {
+  const assetId = asset?.assetId || '';
+  const wrap = document.getElementById('ownerWrap');
+  const host = document.getElementById('ownerList');
+  if (!wrap || !host || !assetId) return;
+
+  const owners = [];
+  const seen = new Set();
+  const pushOwner = (c) => { const id = c.id || c.customerId; if (!id || seen.has(id)) return; seen.add(id); owners.push(c); };
+
+  // 1) Primary from asset
+  if (asset.customerId) {
+    try {
+      const res = await fetch(`${API}/customer.php?id=${encodeURIComponent(asset.customerId)}`, {
+        cache: 'no-store', credentials: 'same-origin'
+      });
+      if (res.ok) { const c = await res.json(); pushOwner(c || { id: asset.customerId }); }
+    } catch {}
+  }
+
+  // 2) Reverse lookup
+  try {
+    const listRes = await fetch(`${API}/customers.php?_ts=${Date.now()}`, {
+      cache: 'no-store', credentials: 'same-origin'
+    });
+    if (listRes.ok) {
+      const customers = await listRes.json();
+      const items = Array.isArray(customers) ? customers : (customers?.items || []);
+      items.forEach(c => {
+        if (Array.isArray(c.linkedAssetIds) && c.linkedAssetIds.includes(assetId)) pushOwner(c);
+      });
+    }
+  } catch {}
+
+      if (!owners.length) {
+        host.textContent = 'Vacant';
+        host.classList.add('muted');
+        return;
+      }
+
+      // Render a chip for each owner
+      wrap.innerHTML = '';
+      owners.forEach(c => {
+        const cid = c.id || c.customerId || '';
+        const name = [c.firstName, c.lastName].filter(Boolean).join(' ') || c.name || cid || 'Customer';
+        const url = `customers.html?customerId=${encodeURIComponent(cid)}`;
+        const pill = document.createElement('span');
+        pill.className = 'pill pill-link pill-lg';
+        pill.innerHTML = `<a class="pill-link-anchor" href="${url}" title="View customer">${esc(name)} (${esc(cid)})</a>`;
+        wrap.appendChild(pill);
+      });
+    }
+
+    // Presentational helpers
+    document.getElementById('year').textContent = new Date().getFullYear();
+    function formatSize(n) { if (!n && n !== 0) return ''; const kb = n / 1024; if (kb < 1024) return Math.round(kb) + ' KB'; return (kb / 1024).toFixed(1) + ' MB'; }
+    function setText(id, v) { const el = $(id); if (!el) return; const txt = v ? String(v) : '—'; el.textContent = txt; el.title = v ? String(v) : ''; }
+    function decoratePill(id, v) {
+      const el = $(id); if (!el) return; const txt = v ? String(v) : '—';
+      el.textContent = txt; el.title = v ? String(v) : '';
+      el.classList.remove('ok', 'warn', 'bad'); const s = String(v || '').toLowerCase();
+      if (s.startsWith('h')) el.classList.add('bad'); else if (s.startsWith('m')) el.classList.add('warn'); else if (s.startsWith('l')) el.classList.add('ok');
+    }
+    function shortName(name, maxLen = 36) {
+      try {
+        const n = String(name || ''); if (n.length <= maxLen) return n;
+        const dot = n.lastIndexOf('.'); const ext = (dot > 0 && dot < n.length - 1) ? n.slice(dot) : ''; const base = ext ? n.slice(0, dot) : n;
+        const keep = Math.max(6, maxLen - (ext.length + 3)); const head = base.slice(0, Math.ceil(keep * .6)); const tail = base.slice(-Math.floor(keep * .4));
+        return head + '…' + tail + ext;
+      } catch { return String(name || ''); }
+    }
+    function formatIntlDateTime(iso) {
+      try {
+        const d = new Date(iso);
+        const date = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'long', day: 'numeric' }).format(d);
+        const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(d);
+        return date + ' • ' + time;
+      } catch { return ''; }
+    }
+
+    // Actions dropdown — single visible menu (teleported to body, overflow-safe)
+    (function actionsMenu() {
+      const toggle = $('actionsToggle');
+      const menu = $('actionsMenu');
+      const cluster = $('actionsCluster');
+      if (!toggle || !menu || !cluster) return;
+
+      let portalMenu = null;
+
+      function close() {
+        cluster.classList.remove('open');
+        toggle.setAttribute('aria-expanded', 'false');
+        menu.style.display = ''; // restore original
+        if (portalMenu) {
+          portalMenu.remove();
+          portalMenu = null;
+        }
+      }
+
+      toggle.addEventListener('click', ev => {
+        ev.stopPropagation();
+        const isOpen = cluster.classList.contains('open');
+        if (isOpen) { close(); return; }
+
+        cluster.classList.add('open');
+        toggle.setAttribute('aria-expanded', 'true');
+
+        // Hide original menu (prevent double render)
+        menu.style.display = 'none';
+
+        // Clone into body
+        portalMenu = menu.cloneNode(true);
+        portalMenu.id = 'actionsMenuPortal';
+        portalMenu.style.position = 'fixed';
+        portalMenu.style.zIndex = '10000';
+        portalMenu.style.display = 'block';
+        portalMenu.style.minWidth = menu.offsetWidth ? menu.offsetWidth + 'px' : '220px';
+        portalMenu.style.background = getComputedStyle(menu).background;
+        portalMenu.style.border = getComputedStyle(menu).border;
+        portalMenu.classList.add('portal');
+
+        // --- Position logic ---
+        const rect = toggle.getBoundingClientRect();
+        const menuWidth = menu.offsetWidth || 220;
+        const spaceRight = window.innerWidth - rect.left - menuWidth - 8;
+
+        if (spaceRight < 0) {
+          // If it would overflow, align to right edge
+          portalMenu.style.right = '8px';
+          portalMenu.style.left = 'auto';
+        } else {
+          // Default align under button (left-aligned)
+          portalMenu.style.left = rect.left + 'px';
+          portalMenu.style.right = 'auto';
+        }
+
+        portalMenu.style.top = rect.bottom + 6 + 'px';
+
+        document.body.appendChild(portalMenu);
+
+        // Wire up cloned buttons to originals
+        portalMenu.querySelectorAll('.menu-item').forEach(btn => {
+          const original = menu.querySelector('#' + btn.id);
+          if (original) btn.addEventListener('click', () => {
+            original.click();
+            close();
+          });
+        });
+      });
+
+      // Close on outside click or ESC
+      document.addEventListener('click', e => {
+        if (!cluster.contains(e.target) && !portalMenu?.contains(e.target)) close();
+      });
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') close();
+      });
+    })();
+
+    // Inline inspection editor drawer (cache-busted iframe)
+    function openInspectionEditor(params) {
+      const existing = document.querySelector('.ix-wrap'); if (existing) existing.remove();
+      const scrim = document.createElement('div'); scrim.className = 'ix-scrim';
+      const wrap = document.createElement('div'); wrap.className = 'ix-wrap';
+      const panel = document.createElement('div'); panel.className = 'ix-panel';
+      const head = document.createElement('div'); head.className = 'ix-head';
+      const title = document.createElement('div'); title.className = 'ix-title'; title.textContent = 'Inspection Editor';
+      const close = document.createElement('button'); close.className = 'ix-btn btn'; close.textContent = 'Close';
+      close.onclick = () => closeDrawer(); head.append(title, close);
+      const body = document.createElement('div'); body.className = 'ix-body';
+      const iframe = document.createElement('iframe'); iframe.className = 'ix-frame'; iframe.setAttribute('allow', 'camera;microphone');
+      const qs = new URLSearchParams({ executionId: params.executionId, assetId: params.assetId || '', workflow: params.workflow || '' });
+      qs.set('_ts', Date.now().toString()); iframe.src = '/public/inspection-runner.html?' + qs.toString();
+      body.appendChild(iframe); panel.append(head, body); wrap.appendChild(panel);
+      document.body.append(scrim, wrap); document.body.classList.add('modal-lock');
+      requestAnimationFrame(() => { scrim.style.opacity = '1'; panel.style.transform = 'translateX(0)'; });
+      scrim.addEventListener('click', (e) => { if (e.target === scrim) closeDrawer(); });
+      function closeDrawer() { panel.style.transform = 'translateX(100%)'; scrim.style.opacity = '0'; setTimeout(() => { wrap.remove(); scrim.remove(); document.body.classList.remove('modal-lock'); }, 200); }
+    }
+
+    // App state
+    let ASSET = null;
+
+    // Tabs
+    function switchTab(which) {
+      ['overview', 'work', 'inspections'].forEach(id => {
+        const active = (id === which);
+        $('panel-' + id).style.display = active ? '' : 'none';
+        $('tab-' + id).classList.toggle('active', active);
+      });
+      try { const url = new URL(location.href); url.hash = '#' + which; history.replaceState(null, '', url); } catch { }
+      if (which === 'work') reloadWOs();
+      if (which === 'inspections') reloadInspections();
+    }
+    function initialTab() {
+      const hash = (location.hash || '').replace('#', '').toLowerCase();
+      const qtab = (new URLSearchParams(location.search).get('tab') || '').toLowerCase();
+      if (hash === 'work' || qtab === 'work') return 'work';
+      if (hash === 'inspections' || qtab === 'inspections') return 'inspections';
+      return 'overview';
+    }
+
+    // Inspections list
+    async function reloadInspections() {
+      try {
+        if (!ASSET?.assetId) return;
+        const url = `${API}/inspections.php?action=list_results&assetId=${encodeURIComponent(ASSET.assetId)}&_ts=${Date.now()}`;
+        const res = await fetch(url, { cache: 'no-store' }); if (!res.ok) { $('insList').innerHTML = '<div class="muted" style="font-size:var(--fs-12)">Failed to load inspections.</div>'; return; }
+        const list = await res.json(); renderInspections(list || []);
+      } catch (e) { console.error('[inspections] error', e); $('insList').innerHTML = '<div class="muted" style="font-size:var(--fs-12)">Failed to load inspections.</div>'; }
+    }
+    function isInProgress(status) {
+      const s = String(status || '').toLowerCase().replace(/[^a-z]/g, '');
+      return s.includes('inprogress') || s.includes('started') || s.includes('open') || s.includes('ongoing') || s.includes('draft') || s.includes('pending') || s.includes('partial');
+    }
+    function renderInspections(list) {
+      const box = $('insList'); box.innerHTML = '';
+      if (!list?.length) { box.innerHTML = '<div class="muted" style="font-size:var(--fs-12)">No inspections yet.</div>'; return; }
+      list.forEach(r => {
+        const row = document.createElement('div'); row.className = 'wo-item';
+        const wfName = r.name || r.workflowName || r.workflowKey || 'Inspection';
+        const version = r.workflowVersion || r.version || 1;
+        const who = r.submittedBy || r.startedBy || ''; const when = r.submittedAt || r.startedAt || ''; const status = r.status || '';
+        row.innerHTML = `
+            <div class="wo-left">
+              <div style="font-weight:600; line-height:1.25;"><strong>${esc(wfName)} • v${esc(version)}</strong></div>
+              <div class="muted history-meta">${esc(r.id)} • ${esc(who)} • ${esc(when)}</div>
+            </div>
+            <div class="wo-right">
+              <span class="pill">${esc(status)}</span>
+              <button class="btn" data-ins="${escAttr(r.id)}">${isInProgress(status) ? 'Continue' : 'View'}</button>
+            </div>`;
+        row.querySelector('button[data-ins]').addEventListener('click', () => {
+          if (isInProgress(status)) openInspectionEditor({ executionId: r.id, assetId: ASSET.assetId, workflow: r.workflowKey || '' });
+          else if (window.InspectionResultDrawer) InspectionResultDrawer.open(r.id);
+          else alert('Result viewer not loaded');
+        });
+        box.appendChild(row);
+      });
+    }
+
+    // Work orders
+    async function reloadWOs() {
+      try {
+        if (!ASSET?.assetId) return;
+        const includeClosed = $('toggleClosed')?.checked ? '1' : '0';
+        const url = noStoreUrl(`${API}/workorders.php?assetId=${encodeURIComponent(ASSET.assetId)}&includeClosed=${includeClosed}`);
+        const res = await fetch(url, { cache: 'no-store' }); if (!res.ok) { $('woList').innerHTML = '<div class="muted" style="font-size:var(--fs-12)">Failed to load work orders.</div>'; return; }
+       const list = await res.json();
+       const includeClosedBool = Boolean($('toggleClosed')?.checked);
+       const filtered = Array.isArray(list)
+         ? list.filter(w =>
+             (!ASSET?.assetId || w.assetId === ASSET.assetId) &&
+             (includeClosedBool || !isClosedStatus(w.status))
+           )
+         : [];
+       renderWOList(filtered);
+      } catch (e) { console.error('[workorders] error', e); $('woList').innerHTML = '<div class="muted" style="font-size:var(--fs-12)">Failed to load work orders.</div>'; }
+    }
+    function pillForStatus(s) { const v = (s || '').toLowerCase(); if (v === 'submitted') return 'warn'; if (v === 'completed') return 'ok'; if (v === 'cancelled') return 'bad'; return ''; }
+   function isClosedStatus(status) {
+    const s = String(status || '').toLowerCase();
+    return s.includes('done') || s.includes('paid') || s.includes('complete') || s.includes('cancel') || s.includes('closed');
+  }
+    function renderWOList(list) {
+      const box = $('woList'); box.innerHTML = '';
+      if (!list.length) { box.innerHTML = '<div class="muted" style="font-size:var(--fs-12)">No ' + (($('toggleClosed')?.checked) ? 'work orders' : 'open work orders') + '.</div>'; return; }
+      list.forEach(w => {
+        const idText = esc(w.id || w.woId || ''); const meta = [idText];
+        if (w.createdAt) meta.push('created ' + formatIntlDateTime(w.createdAt));
+        if (w.scheduledDate) meta.push('scheduled ' + esc(w.scheduledDate));
+        if (w.completedAt) meta.push('completed ' + formatIntlDateTime(w.completedAt));
+        const row = document.createElement('div'); row.className = 'wo-item';
+        row.innerHTML =
+          '<div class="wo-left">' +
+          '<div style="font-weight:600; line-height:1.25; word-break:break-word;"><strong>' + esc(w.summary || String((w.description || '')).slice(0, 60)) + '</strong></div>' +
+          '<div class="muted history-meta">' + meta.join(' • ') + '</div>' +
+          '</div>' +
+          '<div class="wo-right">' +
+          (w.maintenanceType ? '<span class="tag type">' + esc(w.maintenanceType) + '</span>' : '') +
+          (w.problemCode ? '<span class="tag code">' + esc(w.problemCode) + '</span>' : '') +
+          (w.assignedTo ? '<span class="tag assignee">👤 ' + esc(w.assignedTo) + '</span>' : '') +
+          '<span class="pill ' + pillForStatus(w.status) + '">' + esc(w.status || '') + '</span>' +
+          '<button class="btn" data-wo="' + idText + '">Manage</button>' +
+          '</div>';
+        row.querySelector('button[data-wo]').addEventListener('click', () => {
+          if (!window.WO) { alert('Work Order drawer not available'); return; }
+          WO.open(idText, { onSaved: reloadWOs });
+        });
+        box.appendChild(row);
+      });
+    }
+
+    // Load asset
+    async function load(assetId) {
+      const res = await fetch(noStoreUrl(`${API}/asset.php?id=${encodeURIComponent(assetId)}`), { cache: 'no-store', headers: { 'Accept': 'application/json', 'X-CSRF': (window.token || '') } });
+      if (!res.ok) { alert('Failed to load asset'); return; }
+      const a = await res.json(); renderAsset(a); ASSET = a;
+
+      // Wire Create buttons (desktop and mobile)
+      const aClass = ASSET.class || ASSET.assetClass || '';
+
+      $('btnCreateInspection').onclick = () => {
+        if (window.InspectionDrawer) return InspectionDrawer.openCreate(ASSET.assetId, aClass, { onSubmitted: reloadInspections });
+        if (window.InspectionPicker) return InspectionPicker.openPicker(ASSET.assetId, aClass);
+        alert('Inspection module not loaded.');
+      };
+      $('mActionInspection').onclick = $('btnCreateInspection').onclick;
+
+      $('btnCreateWO').onclick = () => {
+        if (!window.WO) { alert('Work Order drawer not available'); return; }
+        WO.open(null, { assetId: ASSET.assetId, onSaved: reloadWOs });
+      };
+      $('mActionWO').onclick = $('btnCreateWO').onclick;
+
+      $('mActionEdit').onclick = (ev) => {
+        ev.preventDefault();
+        $('editLink')?.click();
+      };
+
+      const current = ['overview', 'work', 'inspections'].find(id => $('tab-' + id).classList.contains('active')) || 'overview';
+      if (current === 'work') await reloadWOs();
+      if (current === 'inspections') await reloadInspections();
+    }
+
+  
+  function renderAsset(a) {
+    setText('assetName', a.name || a.assetId || 'Asset');
+
+    const edit = $('editLink');
+    if (edit) {
+      edit.onclick = (ev) => {
+        ev.preventDefault();
+        if (!window.AssetDrawer) { alert('Asset drawer not loaded'); return; }
+        AssetDrawer.open(a, {
+          onSaved: async (res) => {
+            if (res && res.deleted) { location.href = 'index.html'; return; }
+            const newId = (res && res.assetId) || a.assetId;
+            if (newId !== a.assetId) {
+              history.replaceState(null, '', `asset.html?id=${encodeURIComponent(newId)}`);
+            }
+            await load(newId);
+          }
+        });
+      };
+    }
+
+    // Identity
+    setText('assetId', a.assetId);
+    setText('name', a.name);
+    setText('class', a.class);
+
+    // Vehicle-centric
+    setText('year', a.year);
+    setText('make', a.make || a.manufacturer);
+    setText('model', a.model);
+    setText('trim', a.trim || a.submodel);
+    setText('body', a.body);
+    setText('engine', a.engineType);
+    setText('transmission', a.transmission || a.trans);
+    setText('drivetrain', a.drivetrain);
+
+    // Identification
+    setText('vin', a.vin || a.serial);
+    setText('plate', a.plate || a.licensePlate);
+    setText('plateState', a.plateState || a.licenseState);
+
+    // Condition / appearance
+    setText('color', a.color);
+    setText('fuel', a.fuel);
+    setText('odometer', a.odometer || a.mileage);
+    setText('unitNo', a.unitNo || a.unit);
+
+    // Legacy pill kept
+    decoratePill('criticality', a.criticality);
+
+    // Owner link
+    renderOwner(a);
+
+    // -------- Documents --------
+    const list = $('docsList');
+    list.innerHTML = '';
+    const docs = Array.isArray(a.docs) ? a.docs : [];
+    if (!docs.length) {
+      list.innerHTML = '<div class="muted" style="font-size:var(--fs-12)">No documents uploaded yet.</div>';
+    } else {
+      for (const d of docs) {
+        const hrefRaw = d.path || d.url || '';
+        const href = normalizeMediaUrl(hrefRaw);
+        const label = d.label || d.name || (href ? href.split('/').pop() : 'Document');
+        const mime = d.mime || d.type || '';
+        const size = (typeof d.size_bytes === 'number') ? d.size_bytes : d.size;
+        const when = d.uploadedAt || d.updatedAt || d.updated || '';
+        const prettyDate = when ? formatIntlDateTime(when) : '';
+
+        const item = document.createElement('div');
+        item.className = 'doc-item';
+        item.innerHTML =
+          '<div class="name">' +
+            (href
+              ? '<a class="mono" href="' + escAttr(href) + '" target="_blank" title="' + esc(label) + '">' + esc(shortName(label)) + '</a>'
+              : '<span class="mono" title="' + esc(label) + '">' + esc(shortName(label)) + '</span>') +
+            '<div class="doc-meta muted" style="font-size:var(--fs-12)">' +
+              esc(mime) + (size ? ' • ' + esc(formatSize(size)) : '') + (prettyDate ? ' • ' + esc(prettyDate) : '') +
+            '</div>' +
+          '</div>' +
+          (href ? '<a class="btn" href="' + escAttr(href) + '" download>Download</a>' : '');
+        list.appendChild(item);
+      }
+    }
+
+    // -------- Image --------
+    try {
+      const wrap = $('assetimage');
+      if (wrap) {
+        wrap.innerHTML = '';
+        const src = pickImageUrl(a);
+
+        if (src) {
+          const imgEl = document.createElement('img');
+          imgEl.className = 'thumb';
+          imgEl.alt = 'Asset image';
+          imgEl.loading = 'lazy';
+          imgEl.src = src; // normalized (root-relative or absolute)
+          wrap.appendChild(imgEl);
+        } else {
+          wrap.innerHTML = '<div class="muted" style="font-size:var(--fs-12)">No image uploaded yet.</div>';
+        }
+      }
+    } catch (e) {
+      console.warn('display image error', e);
+    }
+  }
+ 
+    // Share modal (robust listeners)
+    function openShare() {
+      const modal = $('shareModal'); if (!modal) return;
+      const assetId = ASSET?.assetId || '';
+      const link = location.origin + '/public/asset.html?id=' + encodeURIComponent(assetId);
+      const qr = $('shareQr'); qr.innerHTML = ''; new QRCode(qr, { text: link, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.Q });
+      const input = $('shareLink'); input.value = link; input.onfocus = () => input.select();
+      modal.classList.add('show');
+    }
+    function closeShare() { $('shareModal')?.classList.remove('show'); }
+
+    // Bind directly so clicks on SVG/path also work
+    (function bindShare() {
+      const btn = $('btnShare'), cls = $('shareClose'), cpy = $('shareCopy');
+      if (btn) btn.addEventListener('click', openShare);
+      if (cls) cls.addEventListener('click', closeShare);
+      if (cpy) cpy.addEventListener('click', async () => {
+        const input = $('shareLink'); const text = input?.value || '';
+        try { await navigator.clipboard.writeText(text); toast('Link copied'); }
+        catch {
+          try { input.select(); document.execCommand('copy'); toast('Link copied'); }
+          catch { toast('Copy failed'); }
+        }
+      });
+    })();
+
+    // Boot
+    (function init() {
+      const params = new URLSearchParams(location.search);
+      const id = params.get('id');
+      if (!id) { alert('Missing ?id='); location.href = 'assets.html'; return; }
+      switchTab(initialTab());
+      $('toggleClosed')?.addEventListener('change', reloadWOs);
+      load(id);
+    })();
+
+    function toast(msg) {
+      let t = $('toast');
+      if (!t) {
+        t = document.createElement('div'); t.id = 'toast';
+        t.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#0f1b30;border:1px solid #21304a;padding:10px 14px;border-radius:10px;color:#e6f0ff;z-index:99999;transition:opacity .2s;opacity:0';
+        document.body.appendChild(t);
+      }
+      t.textContent = msg; t.style.opacity = '1'; setTimeout(() => { t.style.opacity = '0'; }, 1600);
+    }
+  </script>
+
+</body>
+
+</html>

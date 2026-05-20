@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- ReliaPro — Agreements Manager -->
+  <base href="/public/">
+  <script src="/public/auth_guard.js"></script>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>ReliaPro — Agreements</title>
+  <link rel="icon" href="/public/favicon.ico" />
+
+  <!-- Shared site shell -->
+  <link rel="stylesheet" href="styles.css" />
+  <script src="topbar.js" defer></script>
+
+  <style>
+    :root { --gap: 12px; }
+
+    .toolbar {
+      display:flex; align-items:center; justify-content:space-between;
+      gap:10px; flex-wrap:wrap; margin:0 0 10px 0;
+    }
+    .tabs {
+      display:flex; gap:8px; padding:4px; border-radius:14px;
+      background:var(--panel-2); border:1px solid var(--border);
+    }
+    .tabs a {
+      padding:8px 10px; border-radius:10px; border:1px solid var(--border);
+      background:var(--panel); text-decoration:none; color:var(--text); font-weight:700;
+    }
+    .tabs a.active { outline:2px solid var(--accent); }
+
+    .ag-grid {
+      display:grid; grid-template-columns:repeat(2, minmax(0,1fr));
+      gap:var(--gap);
+    }
+    @media (max-width: 899.98px){
+      .ag-grid{ grid-template-columns:1fr; }
+    }
+
+    .ag-card{
+      overflow:hidden; border:1px solid var(--border);
+      background:var(--panel); border-radius:12px; padding:12px;
+      display:flex; flex-direction:column; gap:10px;
+    }
+
+    .ag-head{
+      display:flex; align-items:flex-start; justify-content:space-between;
+      gap:10px; flex-wrap:wrap;
+    }
+    .ag-head>*{ min-width:0; }
+
+    .ag-id{
+      font-weight:800; text-decoration:none; color:var(--accent);
+      font-size:var(--fs-16);
+    }
+    .ag-sub{
+      color:var(--muted); font-size:var(--fs-12); margin-top:2px;
+      white-space:normal; word-break:break-word; overflow-wrap:anywhere; line-height:1.25;
+    }
+
+    .btn{
+      cursor:pointer; display:inline-flex; align-items:center; justify-content:center;
+      gap:6px; padding:8px 12px; border-radius:10px; border:1px solid var(--border);
+      background:var(--panel-2); color:var(--text); text-decoration:none; font-weight:700;
+    }
+    .btn:hover{ background:var(--hover); }
+    .btn-icon{ padding:6px 8px; }
+
+    .pill{
+      display:inline-flex; align-items:center; gap:6px;
+      padding:4px 8px; border-radius:999px; border:1px solid var(--border);
+      background:var(--panel-2); font-weight:700; font-size:12px;
+    }
+    .pill.ok{ color:var(--ok); }
+    .pill.warn{ color:var(--warn); }
+    .pill.bad{ color:var(--bad); }
+
+    /* 3-col stats like WO */
+    .meta{
+      display:grid; grid-template-columns:repeat(3, minmax(0,1fr));
+      gap:8px; align-items:start;
+    }
+    @media (max-width: 899.98px){ .meta{ grid-template-columns:repeat(2, minmax(0,1fr)); } }
+    @media (max-width: 520px){ .meta{ grid-template-columns:1fr 1fr; } }
+
+    .stat{ min-width:0; }
+    .stat .label{ font-weight:700; font-size:12px; color:var(--muted); }
+    .stat .value{ margin-top:4px; font-weight:600; line-height:1.25; overflow-wrap:anywhere; }
+
+    .ag-actions{
+      display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+    }
+
+    .muted-note{
+      color:var(--muted); text-align:center; padding:12px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <div data-relia-topbar data-brand-text="ReliaPro" data-brand-badge="Pro"></div>
+
+    <main class="grid" style="gap:14px">
+      <section class="card">
+        <div class="toolbar">
+          <div class="left" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <h2 style="margin:0">Agreements</h2>
+            <nav class="tabs" id="filterTabs" role="tablist" aria-label="Filter">
+              <a href="agreements.html#pending" role="tab" id="tab-pending" aria-selected="true">Pending</a>
+              <a href="agreements.html#signed" role="tab" id="tab-signed" aria-selected="false">Signed</a>
+              <a href="agreements.html#all" role="tab" id="tab-all" aria-selected="false">All</a>
+            </nav>
+          </div>
+
+          <div class="right" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <input id="q" placeholder="Search customer, vehicle, email, claim/estimate, token, status…" style="min-width:280px">
+            <span id="countPill" class="btn" style="pointer-events:none">0 agreements</span>
+            <button class="btn" id="btnReload">Reload</button>
+            <button class="btn" id="btnExport">Export JSON</button>
+          </div>
+        </div>
+
+        <div id="agGrid" class="ag-grid" aria-live="polite"></div>
+        <div id="emptyNote" class="muted-note" style="display:none">No agreements.</div>
+      </section>
+
+      <footer>© <span id="year"></span> ReliaPro</footer>
+    </main>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ---------- tiny utils (same vibe as WO/Assets/Customers) ---------- */
+const API = "/api";
+const $ = (s,r)=> (r||document).querySelector(s);
+const $$ = (s,r)=> Array.from((r||document).querySelectorAll(s));
+function noStore(url){ return url + (url.includes("?")?"&":"?") + "_ts=" + Date.now(); }
+function esc(s){ s=(s==null)?"":String(s); return s.replace(/[&<>"']/g,c=>({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])); }
+function toast(msg){
+  const t=$("#toast"); if(!t) return;
+  t.textContent=msg; t.classList.add("show");
+  setTimeout(()=>t.classList.remove("show"),1600);
+}
+function applyMode(){
+  document.body.setAttribute("data-mode", matchMedia("(max-width: 899.98px)").matches ? "phone" : "desktop");
+}
+addEventListener("resize", applyMode, {passive:true});
+addEventListener("orientationchange", applyMode, {passive:true});
+
+/* ---------- date helpers ---------- */
+function parseDateLike(s){
+  if(!s) return null;
+  if(typeof s==="string" && /^\d{4}-\d{2}-\d{2}$/.test(s)){
+    const [Y,M,D]=s.split("-").map(Number); return new Date(Y,M-1,D);
+  }
+  const d=new Date(s); return isNaN(d.getTime())?null:d;
+}
+function fmtUSDate(s){
+  const d=parseDateLike(s);
+  return d? d.toLocaleDateString("en-US") : "—";
+}
+function fmtUSTime(s){
+  const d=parseDateLike(s);
+  return d? d.toLocaleString("en-US") : "—";
+}
+
+/* ---------- status + pills ---------- */
+function humanizeStatus(s){
+  const cleaned=String(s||"").replace(/[_\-]+/g," ").replace(/\s+/g," ").trim();
+  if(!cleaned) return "—";
+  return cleaned.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
+}
+function statusOf(a){
+  const raw = String(a?.status || a?.agreementStatus || "").toLowerCase();
+  if (raw) return raw;
+  if (a?.signedAt || a?.signedOn || a?.signature || a?.signatureDataUrl) return "signed";
+  if (a?.voidedAt || a?.canceledAt) return "voided";
+  if (a?.expiresAt) return "pending";
+  return "pending";
+}
+function pillForAgreement(a){
+  const v = statusOf(a);
+  let cls="pill";
+  if(v.includes("pending")||v.includes("sent")||v.includes("waiting")) cls+=" warn";
+  else if(v.includes("void")||v.includes("cancel")||v.includes("reject")||v.includes("expire")) cls+=" bad";
+  else cls+=" ok";
+  return { text: humanizeStatus(v), cls };
+}
+function isSigned(a){
+  const v=statusOf(a);
+  return v.includes("signed")||v.includes("complete")||v.includes("completed")||v.includes("approved");
+}
+function isPending(a){ return !isSigned(a) && !statusOf(a).includes("void"); }
+
+/* ---------- labels ---------- */
+function labelCustomerFromAgreement(a, byCust){
+  const snap = a?.customerSnapshot || a?.customer || {};
+  const cid = snap.id || snap.customerId || a.customerId || a.customer_id || "";
+  const found = cid ? (byCust.get(String(cid)) || null) : null;
+  const nm =
+    snap.name ||
+    [snap.firstName, snap.lastName].filter(Boolean).join(" ") ||
+    found?.name ||
+    [found?.firstName, found?.lastName].filter(Boolean).join(" ") ||
+    a.customerName ||
+    a.customerLabel ||
+    cid ||
+    "—";
+  return nm;
+}
+function labelVehicleFromAgreement(a, byAsset){
+  const v = a?.vehicle || a?.assetSnapshot || a?.asset || {};
+  const aid = v.id || v.assetId || a.assetId || a.asset_id || "";
+  const found = aid ? (byAsset.get(String(aid)) || null) : null;
+
+  const year = v.year || found?.year || "";
+  const make = v.make || found?.make || "";
+  const model= v.model|| found?.model|| "";
+  const plate= v.plate|| v.licensePlate || found?.plate || found?.licensePlate || "";
+  const pretty = [year,make,model].filter(Boolean).join(" ").trim();
+  return pretty || v.name || found?.name || plate || aid || "—";
+}
+
+function agreementTypeLabel(a){
+  const t = String(a?.type || a?.agreementType || "repair").toLowerCase();
+  if (t.includes("direction")) return "Direction to Pay";
+  if (t.includes("repair")) return "Repair Agreement";
+  return humanizeStatus(t);
+}
+
+/* ---------- NEW: claim/estimate extractor (schema-aware) ---------- */
+function claimEstimateFromAgreement(a){
+  const snapC = a?.customerSnapshot || a?.customer || {};
+  const snapV = a?.vehicle || a?.vehicleSnapshot || a?.assetSnapshot || a?.asset || {};
+
+  // claim_number is the canonical schema field; also accept legacy camelCase
+  const claim =
+    a?.claim_number || a?.claimNumber || a?.claimNo || a?.claim ||
+    snapC?.claim_number || snapC?.claimNumber || snapC?.claimNo || snapC?.claim ||
+    snapV?.claim_number || snapV?.claimNumber || snapV?.claimNo || snapV?.claim ||
+    "";
+
+  // estimate number isn't in agreements schema, so we look for it in snapshots/legacy fields
+  const estimate =
+    a?.estimate_number || a?.estimateNumber || a?.estimateNo || a?.estimate ||
+    a?.estNumber || a?.estNo ||
+    snapC?.estimate_number || snapC?.estimateNumber || snapC?.estimateNo || snapC?.estimate ||
+    snapV?.estimate_number || snapV?.estimateNumber || snapV?.estimateNo || snapV?.estimate ||
+    "";
+
+  return {
+    claim: claim != null ? String(claim).trim() : "",
+    estimate: estimate != null ? String(estimate).trim() : ""
+  };
+}
+
+/* ---------- data loaders ---------- */
+async function fetchJSON(url){
+  try{
+    const r = await fetch(noStore(url), {credentials:"same-origin", cache:"no-store"});
+    if(!r.ok) return null;
+    return await r.json();
+  }catch(_){ return null; }
+}
+
+async function loadAgreements(){
+  const j = await fetchJSON(API + "/agreements.php");
+  if (Array.isArray(j)) return j;
+  if (j && Array.isArray(j.items)) return j.items;
+  return [];
+}
+
+async function loadRefs(){
+  const [assetsRaw, custsRaw] = await Promise.all([
+    fetchJSON(API + "/assets.php"),
+    fetchJSON(API + "/customers.php")
+  ]);
+  const assets = Array.isArray(assetsRaw) ? assetsRaw : (assetsRaw?.items||[]);
+  const custs  = Array.isArray(custsRaw)  ? custsRaw  : (custsRaw?.items||[]);
+  const byAsset = new Map(assets.map(a => [String(a.id||a.assetId||a.code||""), a]));
+  const byCust  = new Map(custs.map(c => [String(c.id||c.customerId||""), c]));
+  return { byAsset, byCust };
+}
+
+/* ---------- filter tabs ---------- */
+function currentFilter(){
+  const h = String(location.hash||"#pending").toLowerCase();
+  if (h.includes("signed")) return "signed";
+  if (h.includes("all")) return "all";
+  return "pending";
+}
+function syncTabs(){
+  const f=currentFilter();
+  $$("#filterTabs a").forEach(a=>{
+    const hash=a.getAttribute("href").split("#")[1];
+    const on=(hash===f);
+    a.classList.toggle("active", on);
+    a.setAttribute("aria-selected", on?"true":"false");
+  });
+}
+
+/* ---------- render cards ---------- */
+function hStat(k,v){
+  return `<div class="stat"><div class="label">${esc(k)}</div><div class="value">${esc(v)}</div></div>`;
+}
+
+function buildAgreementLink(a){
+  const token = a?.linkToken || a?.token || a?.agreementToken || "";
+  if (!token) return null;
+  return `${location.origin}/public/agreement.html?token=${encodeURIComponent(token)}&theme=light`;
+}
+
+function renderCards(rows, refs){
+  const host=$("#agGrid");
+  const empty=$("#emptyNote");
+  host.innerHTML="";
+  empty.style.display = rows.length ? "none" : "block";
+
+  rows.forEach(a=>{
+    const id = a.id || a.agreementId || a.reqId || a.requestId || a.linkToken || "—";
+    const custLabel = labelCustomerFromAgreement(a, refs.byCust);
+    const vehLabel  = labelVehicleFromAgreement(a, refs.byAsset);
+    const pill = pillForAgreement(a);
+
+    const sentAt = a.sentAt || a.sent_at || a.createdAt || a.created_at || a.requestedAt || a.created_on;
+    const signedAt = a.signedAt || a.signed_at || a.signedOn || a.completedAt || a.approvedAt;
+    const link = buildAgreementLink(a);
+
+    const { claim, estimate } = claimEstimateFromAgreement(a);
+    const headExtra = [
+      claim ? `Claim #${claim}` : "",
+      estimate ? `Estimate #${estimate}` : ""
+    ].filter(Boolean).join(" • ");
+
+    const card=document.createElement("article");
+    card.className="ag-card";
+    card.innerHTML=`
+      <div class="ag-head">
+        <div style="min-width:0">
+          ${
+            link
+              ? `<a href="${esc(link)}" target="_blank" rel="noopener" class="ag-id">${esc(id)}</a>`
+              : `<span class="ag-id">${esc(id)}</span>`
+          }
+          <div class="ag-sub">
+            ${esc(agreementTypeLabel(a))} • ${esc(custLabel)} • ${esc(vehLabel)}
+            ${headExtra ? ` • ${esc(headExtra)}` : ``}
+          </div>
+        </div>
+        <div class="ag-actions">
+          <div class="${pill.cls}" title="Status">${esc(pill.text)}</div>
+          ${link ? `<button class="btn btn-icon" data-copy="${esc(link)}">Copy Link</button>` : ``}
+        </div>
+      </div>
+
+      ${a.summary ? `<div class="summary" style="font-weight:600;line-height:1.3">${esc(a.summary)}</div>` : ``}
+
+      <div class="meta">
+        ${hStat("Customer", custLabel)}
+        ${hStat("Vehicle", vehLabel)}
+        ${hStat("Type", agreementTypeLabel(a))}
+        ${hStat("Claim #", claim || "—")}
+        ${hStat("Estimate #", estimate || "—")}
+        ${hStat("Sent", fmtUSTime(sentAt))}
+        ${hStat("Signed", signedAt ? fmtUSTime(signedAt) : "—")}
+      </div>
+    `;
+    host.appendChild(card);
+  });
+
+  // wire copy
+  $$("[data-copy]").forEach(btn=>{
+    btn.onclick = async ()=>{
+      const link = btn.getAttribute("data-copy");
+      if(!link) return;
+      try{ await navigator.clipboard.writeText(link); toast("Link copied"); }
+      catch{ prompt("Copy this link:", link); }
+    };
+  });
+}
+
+/* ---------- search + lifecycle ---------- */
+let ALL=[];
+let REFS={byAsset:new Map(), byCust:new Map()};
+
+async function reload(){
+  applyMode();
+  const [agreements, refs] = await Promise.all([ loadAgreements(), loadRefs() ]);
+  ALL = Array.isArray(agreements)?agreements:[];
+  REFS = refs;
+
+  $("#countPill").textContent = ALL.length + " agreements";
+  renderFiltered();
+  syncTabs();
+}
+
+function renderFiltered(){
+  const f=currentFilter();
+  const term=$("#q").value.trim().toLowerCase();
+
+  let rows = ALL.slice();
+
+  if (f==="pending") rows = rows.filter(isPending);
+  if (f==="signed")  rows = rows.filter(isSigned);
+
+  if (term){
+    rows = rows.filter(a=>{
+      const id = a.id || a.agreementId || a.reqId || a.requestId || a.linkToken || "";
+      const cust = labelCustomerFromAgreement(a, REFS.byCust);
+      const veh  = labelVehicleFromAgreement(a, REFS.byAsset);
+      const email = a.target || a.customerEmail || a.customer_email || a.customerSnapshot?.email || a.customer?.email || "";
+      const type  = agreementTypeLabel(a);
+      const status= statusOf(a);
+
+      const { claim, estimate } = claimEstimateFromAgreement(a);
+
+      const hay = [
+        id, cust, veh, email, type, status,
+        a.linkToken, a.token, a.code,
+        claim, estimate,
+        a.insurance_company, a.insuranceCompany
+      ]
+        .map(v=>String(v||"").toLowerCase()).join(" ");
+      return hay.includes(term);
+    });
+  }
+
+  renderCards(rows, REFS);
+}
+
+$("#q").addEventListener("input", renderFiltered);
+$("#btnReload").addEventListener("click", reload);
+$("#btnExport").addEventListener("click", async ()=>{
+  try{
+    const blob = new Blob([JSON.stringify(ALL,null,2)], {type:"application/json"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href=url; a.download="agreements-export.json";
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+    toast("Exported JSON");
+  }catch(e){ alert("Export failed"); }
+});
+
+addEventListener("hashchange", () => { syncTabs(); renderFiltered(); });
+
+document.getElementById("year").textContent = new Date().getFullYear();
+document.addEventListener("DOMContentLoaded", reload);
+
+/* ---------- agreements watcher (same pattern as customers manager) ---------- */
+(function watcher(){
+  const VERSION_URLS = [
+    "/api/agreements.php?version=1",
+    "/api/customers.php?version=1",
+    "/api/assets.php?version=1"
+  ];
+  const MIN_MS=4000, MAX_MS=60000, HIDDEN_MS=15000;
+  const lastEtags=new Map();
+  let timer=null, backoff=MIN_MS, aborter=null;
+
+  function schedule(ms){ clearTimeout(timer); timer=setTimeout(tick, ms); }
+  async function tick(){
+    const base = document.visibilityState==="hidden" ? Math.max(HIDDEN_MS, backoff) : backoff;
+    try{
+      if(aborter) aborter.abort();
+      aborter=new AbortController();
+
+      const resps = await Promise.all(VERSION_URLS.map(url =>
+        fetch(url,{method:"GET",cache:"no-store",credentials:"same-origin",signal:aborter.signal})
+          .then(r=>r.ok?r.json():Promise.reject())
+          .then(info=>({url,etag:info?.etag||null}))
+      ));
+
+      let changed=false;
+      for(const {url,etag} of resps){
+        const prev=lastEtags.get(url)||null;
+        if(etag && prev && etag!==prev) changed=true;
+        if(etag) lastEtags.set(url,etag);
+      }
+
+      if(changed){
+        backoff=MIN_MS;
+        if(typeof reload==="function") reload(); else location.reload();
+      } else {
+        backoff=Math.min(backoff+1000,MAX_MS);
+      }
+
+      schedule(base);
+    }catch(_){
+      backoff=Math.min(Math.ceil(backoff*1.8),MAX_MS);
+      schedule(backoff);
+    }
+  }
+
+  document.addEventListener("visibilitychange",()=>{
+    if(document.visibilityState==="visible"){ backoff=MIN_MS; schedule(250); }
+  });
+  window.addEventListener("load",()=>{ backoff=MIN_MS; schedule(500); });
+  window.addEventListener("beforeunload",()=>{ if(aborter) aborter.abort(); clearTimeout(timer); });
+})();
+</script>
+</body>
+</html>

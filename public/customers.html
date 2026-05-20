@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head> 
+  <base href="/public/" />
+  <script src="/public/auth_guard.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>ReliaPro — Customers Manager</title>
+ 
+  <script>const API = "/api";</script>
+  <link rel="stylesheet" href="styles.css" />
+
+
+  <!-- (1) MOBILE CARDS CSS -->
+  <style>
+    /* desktop: show table, hide cards */
+    .customer-cards {
+      display: none;
+    }
+
+    @media (max-width: 880px) {
+      /* hide table on phones */
+      .table-wrap {
+        display: none;
+      }
+      /* show cards instead */
+      .customer-cards {
+        display: grid;
+        gap: 12px;
+      }
+      .customer-card {
+        background: var(--panel, #fff);
+        border: 1px solid var(--border, #d0d7de);
+        border-radius: 14px;
+        padding: 12px 14px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05);
+      }
+      .customer-card-header {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        align-items: flex-start;
+      }
+      .customer-card-title {
+        font-weight: 600;
+      }
+      .customer-card small {
+        color: var(--muted, #6b7280);
+      }
+      .customer-card-row {
+        display: flex;
+        gap: 6px;
+        font-size: 0.85rem;
+      }
+      .customer-card-label {
+        width: 90px;
+        flex: 0 0 auto;
+        color: var(--muted, #6b7280);
+      }
+      .customer-card-value {
+        flex: 1 1 auto;
+        min-width: 0;
+        word-break: break-word;
+      }
+      .customer-card-actions {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin-top: 6px;
+      }
+      .customer-card-btn {
+        border: 1px solid rgba(148, 163, 184, 0.55);
+        background: rgba(148, 163, 184, 0.1);
+        border-radius: 999px;
+        font-size: 0.78rem;
+        padding: 3px 12px 4px;
+      }
+    }
+  </style>
+
+  <!-- Topbar -->
+  <script src="topbar.js" defer></script>
+  <!-- Drawer MUST load before page logic -->
+  <script src="customer-drawer.js" defer></script>
+  <!-- Page logic (your file is singular: customer.js) -->
+  <script src="customer.js" defer></script>
+  <script src="customer-agreement.js" defer></script>
+
+</head>
+<body>
+  <div class="container">
+    <div data-relia-topbar data-brand-text="ReliaPro" data-brand-badge="Pro"></div>
+
+    <section class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+        <div>
+          <h2 style="margin:0 0 4px 0">Customers Manager</h2>
+          <div class="muted">Create or update customers; see linked assets and recent work orders.</div>
+        </div>
+        <div class="toolbar">
+          <input id="q" placeholder="Search name, email, phone…" style="min-width:260px" />
+          <span id="countPill" class="btn" style="pointer-events:none">0 customers</span>
+          <div class="spacer"></div>
+          <button class="btn" id="btnNew">+ New Customer</button>
+          <button class="btn" id="btnReload">Reload</button>
+          <button class="btn" id="btnExport">Export JSON</button>
+          <label class="btn" style="cursor:pointer">
+            Import JSON<input id="importFile" type="file" accept="application/json" style="display:none" />
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;flex-wrap:wrap">
+        <h3 style="margin:0">Customer List</h3>
+        <div class="muted" id="filteredInfo">Showing all</div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+    <thead>
+  <tr>
+    <th>Name</th>
+    <th>Contact</th>
+    <th>Assets</th>
+    <th>Recent Work</th>
+    <th>Agreements</th>
+    <th class="col-actions">Actions</th>
+  </tr>
+</thead>
+
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+
+      <!-- (2) MOBILE CARDS TARGET -->
+      <div id="customerCards" class="customer-cards" aria-live="polite"></div>
+    </section>
+
+    <footer>© <span id="year"></span> ReliaPro</footer>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+
+<!-- (3) MOBILE CARDS JS: mirror table -> cards -->
+<script>
+  (function () {
+    const tbody = document.getElementById('tbody');
+    const cardsHost = document.getElementById('customerCards');
+
+    function buildCardsFromTable() {
+      if (!tbody || !cardsHost) return;
+      const rows = Array.from(tbody.querySelectorAll('tr'));
+      cardsHost.innerHTML = '';
+
+      rows.forEach((tr, i) => {
+        const cells = tr.querySelectorAll('td');
+        if (!cells.length) return;
+
+        // columns: 0 name, 1 contact, 2 assets, 3 recent, 4 actions
+        const name = (cells[0] && cells[0].textContent.trim()) || '—';
+        const contactHTML = (cells[1] && cells[1].innerHTML.trim()) || '';
+        const assetsHTML = (cells[2] && cells[2].innerHTML.trim()) || '';
+        const recentHTML = (cells[3] && cells[3].innerHTML.trim()) || '';
+        const actionsCell = cells[4];
+
+        const card = document.createElement('article');
+        card.className = 'customer-card';
+        card.innerHTML = `
+          <div class="customer-card-header">
+            <div>
+              <div class="customer-card-title">${name}</div>
+              <small>Customer</small>
+            </div>
+          </div>
+          <div class="customer-card-row">
+            <div class="customer-card-label">Contact</div>
+            <div class="customer-card-value">${contactHTML || '<span class="muted">—</span>'}</div>
+          </div>
+          <div class="customer-card-row">
+            <div class="customer-card-label">Assets</div>
+            <div class="customer-card-value">${assetsHTML || '<span class="muted">—</span>'}</div>
+          </div>
+          <div class="customer-card-row">
+            <div class="customer-card-label">Recent</div>
+            <div class="customer-card-value">${recentHTML || '<span class="muted">—</span>'}</div>
+          </div>
+        `;
+
+        // actions: we don't want to lose your existing drawer/edit behavior
+        // so we create a button that forwards the click to the original row's first action
+        const actionsWrap = document.createElement('div');
+        actionsWrap.className = 'customer-card-actions';
+
+        const primaryBtn = document.createElement('button');
+        primaryBtn.type = 'button';
+        primaryBtn.className = 'customer-card-btn';
+        primaryBtn.textContent = 'Edit';
+        primaryBtn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          // try to click the original row's best action
+          let targetBtn =
+            (actionsCell && actionsCell.querySelector('button, a')) ||
+            tr.querySelector('button, a');
+          if (targetBtn) targetBtn.click();
+          else tr.click(); // fallback
+        });
+        actionsWrap.appendChild(primaryBtn);
+
+        // optional: if there are more actions, surface a "More" that just clicks the whole row
+        if (actionsCell && actionsCell.children.length > 1) {
+          const moreBtn = document.createElement('button');
+          moreBtn.type = 'button';
+          moreBtn.className = 'customer-card-btn';
+          moreBtn.textContent = 'More';
+          moreBtn.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+            tr.click();
+          });
+          actionsWrap.appendChild(moreBtn);
+        }
+
+        card.appendChild(actionsWrap);
+
+        // tapping the whole card opens the same thing
+        card.addEventListener('click', function () {
+          const targetBtn =
+            (actionsCell && actionsCell.querySelector('button, a')) ||
+            tr.querySelector('button, a');
+          if (targetBtn) targetBtn.click();
+        });
+
+        cardsHost.appendChild(card);
+      });
+    }
+
+    // run once on load (customer.js will likely have already filled the table soon after)
+    window.addEventListener('load', function () {
+      buildCardsFromTable();
+    });
+
+    // watch for changes to tbody (reloads, filters, search)
+    const mo = new MutationObserver(function () {
+      buildCardsFromTable();
+    });
+    if (tbody) {
+      mo.observe(tbody, { childList: true, subtree: true });
+    }
+  })();
+</script>
+
+<!-- your existing watcher -->
+<script>
+(function () {
+  // ---- Config
+const VERSION_URLS = [
+  '/api/customers.php?version=1',
+  '/api/workorders.php?version=1',
+  '/api/agreements.php?version=1'   // NEW
+];
+
+  const MIN_MS = 4000;      // poll every 4s when healthy (match your WO feel)
+  const MAX_MS = 60000;     // backoff cap
+  const HIDDEN_MS = 15000;  // slower when tab hidden
+
+  // ---- State
+  const lastEtags = new Map(); // url -> etag
+
+  let timer = null;
+  let backoff = MIN_MS;
+  let aborter = null;
+
+  function schedule(nextMs) {
+    clearTimeout(timer);
+    timer = setTimeout(tick, nextMs);
+  }
+
+  async function tick() {
+    const base = document.visibilityState === 'hidden' ? Math.max(HIDDEN_MS, backoff) : backoff;
+
+    try {
+      if (aborter) aborter.abort();
+      aborter = new AbortController();
+
+      // probe all stores in parallel
+      const resps = await Promise.all(
+        VERSION_URLS.map(url =>
+
+fetch(url, { method: 'GET', cache: 'no-store', credentials: 'same-origin', signal: aborter.signal })
+  .then(r => {
+    if (!r.ok) throw new Error('probe ' + url + ' ' + r.status);
+    return r.json().then(info => ({ url, etag: info?.etag || null }));
+  })
+
+        )
+      );
+
+      // did any store change?
+      let changed = false;
+      for (const { url, etag } of resps) {
+        const prev = lastEtags.get(url) || null;
+        if (etag && prev && etag !== prev) changed = true;
+        if (etag) lastEtags.set(url, etag);
+      }
+
+      if (changed) {
+        try {
+          if (typeof reload === 'function') reload();
+          else location.reload(); // safety if page helper not present
+        } catch (e) {
+          console.warn('reload() failed', e);
+        }
+        backoff = MIN_MS; // snap back to fast cadence after a change
+      } else {
+        backoff = Math.min(backoff + 1000, MAX_MS); // gentle backoff
+      }
+
+      schedule(base);
+    } catch (err) {
+      console.warn('customers watcher error:', err && err.message ? err.message : err);
+      backoff = Math.min(Math.ceil(backoff * 1.8), MAX_MS);
+      schedule(backoff);
+    }
+  }
+
+  // Pause/resume on visibility change
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      backoff = MIN_MS;
+      schedule(250); // nudge soon after focus
+    }
+  });
+
+  // Start the watcher when the page’s first load completes
+  window.addEventListener('load', () => {
+    // seed from current list request if available
+    // (if your list fetch returns an ETag via fetch API, you can read it here)
+    backoff = MIN_MS;
+    schedule(500);
+  });
+
+  // Clean up on unload (optional)
+  window.addEventListener('beforeunload', () => {
+    if (aborter) aborter.abort();
+    clearTimeout(timer);
+  });
+
+  // also listen to WO events for instant refresh
+  try {
+    const bc = new BroadcastChannel('relia-wo');
+    bc.onmessage = (e) => {
+      const t = e?.data?.type || '';
+      if (/^(wo|workorder):(saved|updated|closed|reopened)$/i.test(t)) {
+        backoff = MIN_MS;
+        if (typeof reload === 'function') reload();
+      }
+    };
+  } catch {}
+  window.addEventListener('storage', (e) => {
+    if (e.key === 'relia.wo.changed.v1') {
+      backoff = MIN_MS;
+      if (typeof reload === 'function') reload();
+    }
+  }, { passive: true });
+
+})();
+</script>
+
+</html>

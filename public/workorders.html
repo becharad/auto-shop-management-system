@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <!-- ReliaPro — Work Orders (cards) -->
+  <base href="/public/">
+  <script src="/public/auth_guard.js"></script>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>ReliaPro — Work Orders</title>
+  <link rel="icon" href="/public/favicon.ico" />
+
+  <!-- Shared site shell -->
+  <link rel="stylesheet" href="styles.css" />
+  <script src="topbar.js" defer></script>
+  <script src="wo-modal.js" defer></script>
+  <script src="wo-print.js" defer></script>
+<script src="/public/wo-cards.js" defer></script>
+  <style>
+    :root {
+      --gap: 12px;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin: 0 0 10px 0;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      padding: 4px;
+      border-radius: 14px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+    }
+
+    .tabs a {
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      text-decoration: none;
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    .tabs a.active {
+      outline: 2px solid var(--accent);
+    }
+
+    .wo-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--gap);
+    }
+
+    @media (max-width: 899.98px) {
+      .wo-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .wo-card {
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .wo-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .wo-id {
+      font-weight: 800;
+      text-decoration: none;
+      color: var(--accent);
+      font-size: var(--fs-16);
+    }
+
+    /* blue link opens editor */
+    .wo-sub {
+      color: var(--muted);
+      font-size: var(--fs-12);
+      margin-top: 2px;
+      white-space: normal;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      line-height: 1.25;
+    }
+
+    .btn {
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      text-decoration: none;
+      font-weight: 700;
+    }
+
+    .btn:hover {
+      background: var(--hover);
+    }
+
+    .btn-icon {
+      padding: 6px 8px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      font-weight: 700;
+      font-size: 12px;
+    }
+
+    .pill.ok {
+      color: var(--ok);
+    }
+
+    .pill.warn {
+      color: var(--warn);
+    }
+
+    .pill.bad {
+      color: var(--bad);
+    }
+
+    .meta {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    @media (max-width: 899.98px) {
+      .meta {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .kv {
+      display: grid;
+      grid-template-columns: 120px 1fr;
+      gap: 6px;
+    }
+
+    .kv .k {
+      color: var(--muted);
+    }
+
+    .muted-note {
+      color: var(--muted);
+      text-align: center;
+      padding: 12px;
+    }
+
+
+    /* let header wrap cleanly and prevent overflow */
+
+    .wo-head>* {
+      min-width: 0;
+    }
+
+
+    /* actions row can wrap too */
+    .wo-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* key/value grid: ensure values can wrap instead of overflowing */
+    .kv {
+      grid-template-columns: 110px minmax(0, 1fr);
+    }
+
+    @media (max-width: 899.98px) {
+      .kv {
+        grid-template-columns: 100px minmax(0, 1fr);
+      }
+    }
+
+    .kv .k {
+      white-space: nowrap;
+    }
+
+    .kv>div:nth-child(2n) {
+      min-width: 0;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+    }
+
+    /* summaries: show up to 3 lines without overflowing */
+    .summary {
+      font-weight: 600;
+      line-height: 1.3;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    /* --- 3-column stats layout (label above value) --- */
+.meta{
+  display:grid;
+  grid-template-columns:repeat(3, minmax(0,1fr));
+  gap:8px;
+  align-items:start;
+}
+@media (max-width: 899.98px){
+  .meta{ grid-template-columns:repeat(2, minmax(0,1fr)); }
+}
+@media (max-width: 520px){
+  .meta{ grid-template-columns:1fr 1fr; }
+}
+.stat{ min-width:0; }
+.stat .label{ font-weight:700; font-size:12px; color:var(--muted); }
+.stat .value{ margin-top:4px; font-weight:600; line-height:1.25; overflow-wrap:anywhere; }
+
+/* allow header actions to wrap on small widths */
+.wo-actions{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <div data-relia-topbar data-brand-text="ReliaPro" data-brand-badge="Pro"></div>
+
+    <main class="grid" style="gap:14px">
+      <section class="card">
+        <div class="toolbar">
+          <div class="left" style="display:flex;gap:10px;align-items:center">
+            <h2 style="margin:0">Work Orders</h2>
+            <nav class="tabs" id="filterTabs" role="tablist" aria-label="Filter">
+              <!-- Explicit paths fix the /public/#open issue -->
+              <a href="workorders.html#open" role="tab" id="tab-open" aria-selected="true">Open</a>
+              <a href="workorders.html#closed" role="tab" id="tab-closed" aria-selected="false">Closed</a>
+              <a href="workorders.html#all" role="tab" id="tab-all" aria-selected="false">All</a>
+            </nav>
+          </div>
+          <div class="right">
+            <button class="btn" id="btn-new">➕ New Work Order</button>
+          </div>
+        </div>
+
+        <div id="woGrid" class="wo-grid" aria-live="polite"></div>
+        <div id="emptyNote" class="muted-note" style="display:none">No work orders.</div>
+      </section>
+
+      <footer>© <span id="year"></span> ReliaPro</footer>
+    </main>
+  </div>
+
+  <script>
+    /* ---------- tiny utils ---------- */
+    function $(s, r) { return (r || document).querySelector(s); }
+    function $all(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+    function noStore(url) { return url + (url.indexOf("?") > -1 ? "&" : "?") + "_ts=" + Date.now(); }
+    function esc(s) { s = (s == null) ? "" : String(s); return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
+    function money(n) { return "$" + (Number(n) || 0).toFixed(2); }
+    function val(v, d) { return (v === undefined || v === null) ? d : v; }
+    function applyMode() { document.body.setAttribute("data-mode", matchMedia("(max-width: 899.98px)").matches ? "phone" : "desktop"); }
+    addEventListener("resize", applyMode, { passive: true }); addEventListener("orientationchange", applyMode, { passive: true });
+function hStat(k, v){
+  return '<div class="stat"><div class="label">'+esc(k)+'</div><div class="value">'+esc(v)+'</div></div>';
+}
+
+    /* ---------- US-friendly date helpers ---------- */
+    function parseDateLike(s) {
+      if (!s) return null;
+      if (typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s)) {
+        const [Y, M, D] = s.split("-").map(Number);
+        return new Date(Y, M - 1, D);
+      }
+      const d = new Date(s);
+      return isNaN(d.getTime()) ? null : d;
+    }
+    function fmtUSDate(s) {
+      const d = parseDateLike(s);
+      return d ? d.toLocaleDateString("en-US") : "—";
+    }
+
+    /* ---------- status pill + closed/open logic ---------- */
+/* ---------- status text normalization ---------- */
+function humanizeStatus(s){
+  const cleaned = String(s||"").replace(/[_\-]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!cleaned) return "—";
+  return cleaned.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+}
+
+function pillForStatus(s){
+  const raw = String(s||"");
+  const v = raw.toLowerCase();
+  let cls = "pill";
+  if (!v) return { text:"—", cls };
+  if (v.includes("hold") || v.includes("waiting") || v.includes("backorder")) cls += " warn";
+  else if (v.includes("reject") || v.includes("problem") || v.includes("cancel")) cls += " bad";
+  else cls += " ok";
+  return { text: humanizeStatus(raw), cls };
+}
+
+    function isClosedWO(w) {
+      const s = String(w?.status || "").toLowerCase();
+      const pay = String(w?.billing?.status || "").toLowerCase();
+      // Treat common “finished” states as closed
+      const isFinished = ["done", "complete", "completed", "closed", "paid", "invoiced"].some(k => s.includes(k) || pay.includes(k));
+      return isFinished;
+    }
+    function isOpenWO(w) { return !isClosedWO(w); }
+
+    /* ---------- label helpers (matches index) ---------- */
+    function labelAsset(a, w) {
+      if (a) {
+        const year = a.year || a.modelYear || "";
+        const make = a.make || a.brand || "";
+        const model = a.model || a.body || "";
+        const nm = a.name || [year, make, model].filter(Boolean).join(" ").trim();
+        return nm || a.plate || a.license || (a.vin ? a.vin.slice(0, 8) + "…" : "—");
+      }
+      return w?.vehicleLabel || "—";
+    }
+    function labelCustomer(c, w) {
+      if (c) {
+        const nm = c.name || [c.firstName, c.lastName].filter(Boolean).join(" ");
+        return nm || c.company || "—";
+      }
+      return w?.customerLabel || "—";
+    }
+
+    /* ---------- totals (same priority as index) ---------- */
+    function computePartsLabor(w) {
+      if (w?.calc && typeof w.calc.subtotalParts === "number" && typeof w.calc.subtotalLabor === "number") {
+        return { parts: Number(w.calc.subtotalParts) || 0, labor: Number(w.calc.subtotalLabor) || 0 };
+      }
+      if (w?.billing?.calc && (typeof w.billing.calc.parts === "number" || typeof w.billing.calc.labor === "number")) {
+        return { parts: Number(w.billing.calc.parts) || 0, labor: Number(w.billing.calc.labor) || 0 };
+      }
+      // fallback: sum items
+      let parts = 0, labor = 0;
+      const items = Array.isArray(w?.items) ? w.items : [];
+      for (let it of items) {
+        if (Array.isArray(it.parts) && it.parts.length) {
+          for (let pr of it.parts) {
+            parts += Number(pr.qty || 0) * Number(val(pr.unitCost, pr.partUnitCost) || 0);
+          }
+        } else {
+          parts += Number(it.partsQty || 0) * Number(it.partUnitCost || 0);
+        }
+        labor += Number(it.laborHours || 0) * Number(it.laborRate || 0);
+      }
+      return { parts, labor };
+    }
+    function computeTotals_likePrinter(w) {
+      if (w?.calc && typeof w.calc.total === "number") {
+        return { parts: Number(w.calc.subtotalParts) || 0, labor: Number(w.calc.subtotalLabor) || 0, total: Number(w.calc.total) || 0 };
+      }
+      if (w?.billing?.calc && typeof w.billing.calc.total === "number") {
+        return { parts: Number(w.billing.calc.parts) || 0, labor: Number(w.billing.calc.labor) || 0, total: Number(w.billing.calc.total) || 0 };
+      }
+      // fallback compute parts/labor + fees/discount/tax broadly compatible with printer
+      const pl = computePartsLabor(w);
+      let fees = 0, discount = 0, taxRate = 0;
+      const items = Array.isArray(w?.items) ? w.items : [];
+      for (let it of items) fees += Number(it.extraCost || 0);
+      if (w?.billing) { discount = Number(w.billing.discount || 0); taxRate = Number(w.billing.taxRate || 0); }
+      if (typeof w?.taxRate === "number" && !taxRate) taxRate = Number(w.taxRate || 0);
+      if (taxRate > 1) taxRate = taxRate / 100; if (taxRate < 0) taxRate = 0;
+      let taxableBase = pl.parts;
+      for (let it of items) { if (it.taxableLabor) taxableBase += Number(it.laborHours || 0) * Number(it.laborRate || 0); }
+      const tax = taxableBase * taxRate;
+      const subtotal = pl.parts + pl.labor + fees;
+      const total = Math.max(0, subtotal - discount + tax);
+      return { parts: pl.parts, labor: pl.labor, total };
+    }
+
+    /* ---------- data loaders + enrichment (matches index’s approach) ---------- */
+    const API = "/api";
+    function fetchJSON(url) {
+      return fetch(noStore(url), { credentials: "same-origin", cache: "no-store" })
+        .then(r => r.ok ? r.json() : null)
+        .catch(() => null);
+    }
+    function loadWOs() {
+      return fetchJSON(API + "/workorders.php").then(list => {
+        if (Array.isArray(list)) return list;
+        return fetchJSON("workorders.json").then(f => Array.isArray(f) ? f : []);
+      });
+    }
+    function enrichRefs(rows) {
+      return Promise.all([
+        fetchJSON(API + "/assets.php").then(a => Array.isArray(a) ? a : fetchJSON("assets.json").then(f => Array.isArray(f) ? f : [])),
+        fetchJSON(API + "/customers.php").then(c => Array.isArray(c) ? c : fetchJSON("customers.json").then(f => Array.isArray(f) ? f : []))
+      ]).then(([assets, custs]) => {
+        const byAsset = new Map(assets.map(a => [(a.id || a.assetId || a.code), a]));
+        const byCust = new Map(custs.map(c => [(c.id || c.customerId), c]));
+        return rows.map(w => {
+          const a = byAsset.get(w.assetId) || null, c = byCust.get(w.customerId) || null;
+          return Object.assign({}, w, {
+            _asset: a, _customer: c,
+            _assetLabel: labelAsset(a, w),
+            _customerLabel: labelCustomer(c, w)
+          });
+        });
+      });
+    }
+
+    /* ---------- filter tabs (explicit href keeps correct path) ---------- */
+    function currentFilter() {
+      const h = String(location.hash || "#open").toLowerCase();
+      if (h.includes("closed")) return "closed";
+      if (h.includes("all")) return "all";
+      return "open";
+    }
+    function syncTabs() {
+      const f = currentFilter();
+      $all("#filterTabs a").forEach(a => {
+        const on = (a.getAttribute("href").slice(a.getAttribute("href").indexOf("#") + 1) === f);
+        a.classList.toggle("active", on);
+        a.setAttribute("aria-selected", on ? "true" : "false");
+      });
+    }
+
+    /* ---------- printer wiring (identical to index behavior; with compat shim) ---------- */
+ function initPrinter() {
+  if (window.WOPrint && typeof WOPrint.init === "function") {
+    WOPrint.init({ printCssHref: "/public/print.css", apiBase: "/api" });
+    // use the new in-page preview dialog so Edge/Chrome don’t block us
+    WOPrint.config.printTarget = "dialog";
+  }
+}
+
+    async function fetchWorkOrderById(id) {
+      // Try API by id first, else client list, else local JSON
+      try {
+        const byId = await fetchJSON(API + "/workorders.php?id=" + encodeURIComponent(id));
+
+        if (byId && (byId.id || byId.workOrderId)) return byId;
+      } catch { }
+      const list = await loadWOs();
+      const found = (Array.isArray(list) ? list : []).find(w => String(w.id) === String(id));
+      return found || null;
+    }
+    function printWO(id) {
+      if (!id) return;
+      if (window.WOPrint && typeof WOPrint.printById === "function") {
+        WOPrint.printById(String(id)).catch(e => { console.error(e); alert("Unable to print this work order."); });
+      } else {
+        alert("Printer module not loaded.");
+      }
+    }
+  
+
+    /* ---------- render cards ---------- */
+/* ---------- shared cards shim + renderer ---------- */
+function ensureWOCardsShim() {
+  // If /public/wo-cards.js gave us something but not .renderInto, normalize it here
+  if (window.WOCards && typeof window.WOCards.renderInto !== "function") {
+    // case 1: it exposed .render(...)
+    if (typeof window.WOCards.render === "function") {
+      window.WOCards.renderInto = function (host, rows, opts) {
+        return window.WOCards.render(host, rows, opts);
+      };
+    }
+    // case 2: it exposed itself as a function
+    else if (typeof window.WOCards === "function") {
+      window.WOCards.renderInto = function (host, rows, opts) {
+        return window.WOCards(host, rows, opts);
+      };
+    }
+  }
+}
+
+/* ---------- render cards ---------- */
+function renderCards(rows) {
+  const host = document.getElementById("woGrid");
+  const empty = document.getElementById("emptyNote");
+  host.innerHTML = "";
+  empty.style.display = rows.length ? "none" : "block";
+
+  // 1) If the shared component exists, give it the FULL rows, not a trimmed version
+  if (window.WOCards && typeof window.WOCards.renderInto === "function") {
+    window.WOCards.renderInto(host, rows, {
+      mode: document.body.getAttribute("data-mode") || "desktop",
+      onOpen: (id) => {
+        if (!id || !window.WO || typeof window.WO.open !== "function") return;
+        window.WO.open(String(id), { onSaved: () => refresh() });
+      } 
+     
+    });
+    return;
+  }
+
+  // 2) Fallback → your original in-page renderer (kept almost 1:1)
+  const isPhone = document.body.getAttribute("data-mode") === "phone";
+  const cols = isPhone ? 2 : 3;
+  const gridStyle = `display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));gap:8px;align-items:start;`;
+
+  const stat = (k, v) => `
+    <div class="stat" style="min-width:0">
+      <div class="label" style="font-weight:700;font-size:12px;color:var(--muted)">${esc(k)}</div>
+      <div class="value" style="margin-top:4px;font-weight:600;line-height:1.25;overflow-wrap:anywhere">${esc(v)}</div>
+    </div>`;
+
+  const humanize = (s) => {
+    const t = String(s || "").replace(/[_\-]+/g, " ").replace(/\s+/g, " ").trim();
+    return t ? t.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()) : "—";
+  };
+
+  for (let w of rows) {
+    const pill = pillForStatus(w.status || "Open");
+    const statusText = humanize(pill.text);
+    const totals = computeTotals_likePrinter(w);
+    const itemsArr = Array.isArray(w.items) ? w.items : [];
+    const pending = itemsArr.filter(it => String(val(it.decision, "pending")).toLowerCase().includes("pending")).length;
+
+    const mileage = (w.mileageIn || w.mileageOut)
+      ? String(val(w.mileageIn, "")) + (w.mileageOut ? " → " + String(w.mileageOut) : "")
+      : "—";
+
+    const card = document.createElement("article");
+    card.className = "wo-card";
+    card.innerHTML = `
+      <div class="wo-head">
+        <div style="min-width:0">
+          <a href="#" class="wo-id" data-wo="${esc(w.id)}">${esc(w.id || "—")}</a>
+          <div class="wo-sub">${esc(w._assetLabel || w.vehicleLabel || "—")} • ${esc(w._customerLabel || w.customerLabel || "—")}</div>
+        </div>
+        <div class="wo-actions" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <div class="${pill.cls}" title="Status">${esc(statusText)}</div>
+          <button class="btn" data-print="${esc(w.id)}" title="Print this Work Order">Print</button>
+        </div>
+      </div>
+
+      ${w.summary ? `<div class="summary" style="font-weight:600;line-height:1.3">${esc(w.summary)}</div>` : ``}
+
+      <div class="meta" style="${gridStyle}">
+        ${stat("Assigned", (w.assignedTo || w.technician || "—"))}
+        ${stat("Arrival",  fmtUSDate(w.arrivalDate || w.checkInDate || w.createdAt))}
+        ${stat("Due",      fmtUSDate(w.dueDate))}
+        ${stat("Mileage (In/Out)", mileage)}
+        ${stat("Parts",    money(totals.parts))}
+        ${stat("Labor",    money(totals.labor))}
+        ${stat("Total",    money(totals.total))}
+        ${stat("Items",    String(itemsArr.length) + (pending ? ` (${pending} pending)` : ``))}
+      </div>
+    `;
+    host.appendChild(card);
+  }
+
+  // wire fallback actions
+  $all(".wo-id").forEach(el => {
+    el.addEventListener("click", e => {
+      e.preventDefault();
+      const id = el.getAttribute("data-wo");
+      if (!id || !window.WO || typeof window.WO.open !== "function") return;
+      window.WO.open(String(id), { onSaved: () => refresh() });
+    });
+  });
+  $all("[data-print]").forEach(el => {
+    el.addEventListener("click", e => {
+      e.preventDefault();
+      const id = el.getAttribute("data-print");
+      if (!id) return;
+      if (window.WOPrint && typeof window.WOPrint.printById === "function") {
+        window.WOPrint.printById(String(id));
+      } else {
+        alert("Printer module not loaded.");
+      }
+    });
+  });
+}
+
+
+    /* ---------- lifecycle ---------- */
+    let ALL = [];
+    function refresh() {
+      applyMode();
+      loadWOs()
+        .then(raw => enrichRefs(Array.isArray(raw) ? raw : []))
+        .then(enriched => {
+          ALL = enriched;
+          const mode = currentFilter();
+          let rows = enriched;
+          if (mode === "open") rows = enriched.filter(isOpenWO);
+          if (mode === "closed") rows = enriched.filter(w => !isOpenWO(w));
+          renderCards(rows);
+          syncTabs();
+        });
+    }
+
+    document.getElementById("year").textContent = new Date().getFullYear();
+    addEventListener("hashchange", refresh);
+    document.getElementById("btn-new").addEventListener("click", () => {
+      if (!window.WO || typeof window.WO.open !== "function") return;
+      window.WO.open(null, { onSaved: () => refresh() });
+    });
+
+ function bindWOPrintHotkeyForListing() {
+    document.addEventListener("keydown", function (e) {
+      if (!e.ctrlKey && !e.metaKey) return;
+      if ((e.key || "").toLowerCase() !== "p") return;
+
+      if (window.WOPrint && typeof window.WOPrint.promptAndPrint === "function") {
+        e.preventDefault();
+        window.WOPrint
+          .promptAndPrint()
+          .catch(err => alert("Print failed: " + err.message));
+      }
+    }, { passive: false });
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    applyMode();
+    ensureWOCardsShim();
+    initPrinter(); // same printer init as index
+    bindWOPrintHotkeyForListing();   // <— add this
+    refresh();
+  });
+  </script>
+</body>
+
+</html>

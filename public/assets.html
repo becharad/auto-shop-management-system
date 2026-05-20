@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  
+  <base href="/public/">
+  <script src="/public/auth_guard.js"></script>
+  <link rel="icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%230066ff'/%3E%3Ctext x='32' y='39' font-size='28' text-anchor='middle' fill='white' font-family='Arial,Helvetica,sans-serif'%3ER%3C/text%3E%3C/svg%3E">
+
+  <script>const API = "/api";</script>
+  <meta charset="utf-8" />
+  <title>ReliaPro — Assets Manager</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <script src="/public/asset-drawer.js"></script>
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <link rel="stylesheet" href="styles.css">
+
+
+  <!-- mobile cards for assets — match customers.html -->
+  <style>
+    /* desktop: show table, hide cards */
+    .asset-cards {
+      display: none;
+    }
+
+    @media (max-width: 880px) {
+
+      /* hide table on phones */
+      .table-wrap {
+        display: none;
+      }
+
+      /* show cards instead */
+      .asset-cards {
+        display: grid;
+        gap: 12px;
+      }
+
+      .asset-card {
+        background: var(--panel, #fff);
+        border: 1px solid var(--border, #d0d7de);
+        border-radius: 14px;
+        padding: 12px 14px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05);
+      }
+
+      .asset-card-header {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        align-items: flex-start;
+      }
+
+      .asset-card-title {
+        font-weight: 600;
+      }
+
+      .asset-card small {
+        color: var(--muted, #6b7280);
+      }
+
+      .asset-card-id {
+        font-size: 0.7rem;
+        white-space: nowrap;
+      }
+
+      .asset-card-row {
+        display: flex;
+        gap: 6px;
+        font-size: 0.85rem;
+      }
+
+      .asset-card-label {
+        width: 90px;
+        flex: 0 0 auto;
+        color: var(--muted, #6b7280);
+      }
+
+      .asset-card-value {
+        flex: 1 1 auto;
+        min-width: 0;
+        word-break: break-word;
+      }
+
+      .asset-card-actions {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin-top: 6px;
+      }
+
+      .asset-card-btn {
+        border: 1px solid rgba(148, 163, 184, 0.55);
+        background: rgba(148, 163, 184, 0.1);
+        border-radius: 999px;
+        font-size: 0.78rem;
+        padding: 3px 12px 4px;
+      }
+    }
+  </style>
+
+  <!-- Topbar behaviors (theme + drawers) -->
+  <script src="/public/topbar.js" defer></script>
+</head>
+
+<body>
+  <div class="container">
+    <!-- Reusable Top Bar (auto-mounted by topbar.js) -->
+    <div data-relia-topbar data-brand-text="ReliaPro" data-brand-badge="Pro"></div>
+
+    <section class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+        <div>
+          <h2 style="margin:0 0 4px 0">Assets Manager</h2>
+          <div class="muted">Create or update vehicles, then add an image and attach documents.</div>
+        </div>
+        <div class="toolbar">
+          <input id="q" placeholder="Search ID, Name, VIN, Plate, Year/Make/Model/Body, Owner…" style="min-width:300px">
+          <span id="countPill" class="btn" style="pointer-events:none">0 assets</span>
+          <div class="spacer"></div>
+          <button class="btn" id="btnNew">+ New Asset</button>
+          <button class="btn" id="btnReload">Reload</button>
+          <button class="btn" id="btnExport">Export JSON</button>
+          <label class="btn" style="cursor:pointer">
+            Import JSON<input id="importFile" type="file" accept="application/json" style="display:none" />
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div
+        style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;flex-wrap:wrap">
+        <h3 style="margin:0">Asset List</h3>
+        <div class="muted" id="filteredInfo">Showing all</div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Plate</th>
+              <th>Odometer</th>
+              <th>Owner(s)</th>
+              <th class="col-actions">Actions</th>
+            </tr>
+          </thead>
+
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+
+      <!-- mobile cards target -->
+      <div id="assetCards" class="asset-cards" aria-live="polite"></div>
+    </section>
+
+    <footer>© <span id="year"></span> ReliaPro</footer>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const $ = s => document.querySelector(s);
+    const $$ = (s, root = document) => Array.from(root.querySelectorAll(s));
+    const tbody = $('#tbody');
+    const q = $('#q');
+    const countPill = $('#countPill');
+    const filteredInfo = $('#filteredInfo');
+    document.getElementById('year').textContent = new Date().getFullYear();
+
+    // match customers.html breakpoint (880px)
+    const isMobile = () => window.matchMedia('(max-width: 880px)').matches;
+
+    function toast(msg) {
+      const t = $('#toast'); if (!t) return;
+      t.textContent = msg; t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 1600);
+    }
+
+    function noStore(url) { const sep = url.includes('?') ? '&' : '?'; return url + sep + 'ts=' + Date.now(); }
+    function toRelia(u) {
+      if (!u) return '';
+      u = String(u);
+      if (u.startsWith('/')) return u;
+      if (u.startsWith('/uploads/')) return '/reliapro' + u;
+      if (u.startsWith('uploads/')) return '/' + u;
+      return u;
+    }
+    function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+    function js(s) { return String(s ?? '').replace(/['"\\]/g, c => '\\' + c); }
+    const fmtOdo = n => {
+      const v = Number(String(n || '').replace(/[^0-9.-]/g, ''));
+      if (!isFinite(v)) return '';
+      return v.toLocaleString() + ' mi';
+    };
+    const vinLast6 = vin => {
+      vin = String(vin || '').trim();
+      if (vin.length >= 6) return vin.slice(-6).toUpperCase();
+      return vin.toUpperCase();
+    };
+
+    // Data caches
+    let allAssets = [];
+    let customers = [];
+    let ownersByAsset = new Map(); // assetId -> [customer]
+
+    q.addEventListener('input', renderTable);
+    $('#btnNew').addEventListener('click', () => openNew());
+    $('#btnReload').addEventListener('click', reload);
+    $('#btnExport').addEventListener('click', exportJson);
+    $('#importFile').addEventListener('change', onImport);
+
+    function assetNameLink(assetId, nameText) {
+      const href = 'asset.html?id=' + encodeURIComponent(assetId || '');
+      const text = esc(nameText || assetId || 'View');
+      return `<a class="name-link" href="${href}">${text}</a>`;
+    }
+
+    function buildOwnersIndex() {
+      ownersByAsset.clear();
+      // Reverse map from customers[].linkedAssetIds
+      customers.forEach(c => {
+        const cid = c.id || c.customerId;
+        const links = Array.isArray(c.linkedAssetIds) ? c.linkedAssetIds : [];
+        links.forEach(aid => {
+          if (!aid) return;
+          const arr = ownersByAsset.get(aid) || [];
+          // de-dupe by cid
+          if (!arr.some(x => (x.id || x.customerId) === cid)) {
+            arr.push(c);
+            ownersByAsset.set(aid, arr);
+          }
+        });
+      });
+
+      // Include primary asset.customerId, preferring it first
+      allAssets.forEach(a => {
+        const aid = a.assetId;
+        const primary = a.customerId;
+        if (!aid || !primary) return;
+        const arr = ownersByAsset.get(aid) || [];
+        if (!arr.some(x => (x.id || x.customerId) === primary)) {
+          // try to find the full record; otherwise stub
+          const found = customers.find(c => (c.id || c.customerId) === primary);
+          arr.unshift(found || { id: primary });
+          ownersByAsset.set(aid, arr);
+        } else {
+          // move primary to front
+          const idx = arr.findIndex(x => (x.id || x.customerId) === primary);
+          if (idx > 0) {
+            const [p] = arr.splice(idx, 1);
+            arr.unshift(p);
+            ownersByAsset.set(aid, arr);
+          }
+        }
+      });
+    }
+
+async function reload() {
+  try {
+    // assets
+    const resA = await fetch(noStore(`${API}/assets.php`), {
+      cache: 'no-store', credentials: 'same-origin',
+      headers: { 'Accept': 'application/json' }
+    });
+    if (!resA.ok) throw new Error('assets.php GET ' + resA.status);
+    const list = await resA.json();
+    for (const a of list) {
+      if (a.imageUrl) a.imageUrl = toRelia(a.imageUrl);
+      if (Array.isArray(a.docs)) for (const d of a.docs) if (d && d.url) d.url = toRelia(d.url);
+    }
+    allAssets = Array.isArray(list) ? list : (list?.items || []);
+
+    // customers (for owners)
+    const resC = await fetch(noStore(`${API}/customers.php`), {
+      cache: 'no-store', credentials: 'same-origin',
+      headers: { 'Accept': 'application/json' }
+    });
+    customers = resC.ok ? (await resC.json()) : [];
+    customers = Array.isArray(customers) ? customers : (customers?.items || []);
+
+    buildOwnersIndex();
+    countPill.textContent = allAssets.length + ' assets';
+    renderTable();
+  } catch (e) {
+    alert('Failed to load assets: ' + e.message);
+  }
+}
+
+    function ownerChipsCell(aid) {
+      const list = ownersByAsset.get(aid) || [];
+      if (!list.length) return `<span class="pill muted">Vacant</span>`;
+      return list.map(c => {
+        const cid = c.id || c.customerId || '';
+        const name = [c.firstName, c.lastName].filter(Boolean).join(' ') || c.name || cid || 'Customer';
+        const url = `customers.html?customerId=${encodeURIComponent(cid)}`;
+        return `
+            <span class="pill pill-link pill-lg" data-pill="${esc(cid)}">
+              <a class="pill-link-anchor" href="${url}" title="Open customer">${esc(name)}</a>
+            </span>`;
+      }).join('');
+    }
+
+    function assetPill(a) {
+      const aid = a.assetId || '';
+      const nm = a.name || aid || 'View';
+      const text = `${aid} — ${nm}`; // what shows inside the pill
+      const href = 'asset.html?id=' + encodeURIComponent(aid);
+      return `
+    <span class="pill pill-link pill-lg">
+      <a class="pill-link-anchor" href="${href}" title="Open asset">${esc(text)}</a>
+    </span>`;
+    }
+
+    function buildAssetCards(list) {
+      const host = $('#assetCards');
+      if (!host) return;
+      host.innerHTML = '';
+
+      list.forEach(a => {
+        const card = document.createElement('article');
+        card.className = 'asset-card';
+
+        const plate = [a.plate, a.plateState].filter(Boolean).join(' ') || '—';
+        const odo = fmtOdo(a.odometer) || '—';
+        const ownersHtml = ownerChipsCell(a.assetId);
+
+        card.innerHTML = `
+          <div class="asset-card-header">
+            <div>
+              <div class="asset-card-title">${esc(a.name || a.assetId || 'Asset')}</div>
+              <small>${esc(a.year || '')} ${esc(a.make || '')} ${esc(a.model || '')}</small>
+            </div>
+            <div class="asset-card-id pill">${esc(a.assetId || '')}</div>
+          </div>
+          <div class="asset-card-row">
+            <div class="asset-card-label">Plate</div>
+            <div class="asset-card-value">${esc(plate)}</div>
+          </div>
+          <div class="asset-card-row">
+            <div class="asset-card-label">Odometer</div>
+            <div class="asset-card-value">${esc(odo)}</div>
+          </div>
+          <div class="asset-card-row">
+            <div class="asset-card-label">Owner(s)</div>
+            <div class="asset-card-value">${ownersHtml || '<span class="muted">Vacant</span>'}</div>
+          </div>
+        `;
+
+        const actions = document.createElement('div');
+        actions.className = 'asset-card-actions';
+
+        const btnEdit = document.createElement('button');
+        btnEdit.type = 'button';
+        btnEdit.className = 'asset-card-btn';
+        btnEdit.textContent = 'Edit';
+        btnEdit.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          openEdit(a.assetId);
+        });
+        actions.appendChild(btnEdit);
+
+        const btnOpen = document.createElement('button');
+        btnOpen.type = 'button';
+        btnOpen.className = 'asset-card-btn';
+        btnOpen.textContent = 'Open';
+        btnOpen.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          location.href = 'asset.html?id=' + encodeURIComponent(a.assetId);
+        });
+        actions.appendChild(btnOpen);
+
+        card.appendChild(actions);
+
+        // tap anywhere
+        card.addEventListener('click', () => {
+          location.href = 'asset.html?id=' + encodeURIComponent(a.assetId);
+        });
+
+        host.appendChild(card);
+      });
+    }
+
+    function renderTable() {
+      const term = q.value.trim().toLowerCase();
+
+      // Pre-build an index of owner text to include in search
+      const ownerTextByAsset = new Map();
+      ownersByAsset.forEach((arr, aid) => {
+        const s = arr.map(c => {
+          const cid = c.id || c.customerId || '';
+          const name = [c.firstName, c.lastName].filter(Boolean).join(' ') || c.name || cid || '';
+          return `${name} ${cid}`;
+        }).join(' ');
+        ownerTextByAsset.set(aid, s.toLowerCase());
+      });
+
+      let list = allAssets;
+      if (term) {
+        list = allAssets.filter(a => {
+          const hay = [
+            a.assetId, a.name, a.year, a.make, a.model, a.trim, a.body,
+            a.vin, a.plate, a.plateState, a.fuel, a.drivetrain, a.engine,
+            ownerTextByAsset.get(a.assetId) || ''
+          ].map(v => String(v || '').toLowerCase()).join(' ');
+          return hay.includes(term);
+        });
+        filteredInfo.textContent = `Showing ${list.length} of ${allAssets.length}`;
+      } else {
+        filteredInfo.textContent = 'Showing all';
+      }
+
+      tbody.innerHTML = '';
+      for (const a of list) {
+        const tr = document.createElement('tr');
+        tr.dataset.id = a.assetId;
+        tr.className = 'row-link';
+        tr.innerHTML = `
+  <td>${assetPill(a)}</td>
+  <td>${esc([a.plate, a.plateState].filter(Boolean).join(' ') || '')}</td>
+  <td>${esc(fmtOdo(a.odometer))}</td>
+  <td><div class="chip-list">${ownerChipsCell(a.assetId)}</div></td>
+  <td class="col-actions" style="white-space:nowrap">
+    <button class="btn" data-edit="${js(a.assetId)}">Edit</button>
+  </td>
+`;
+        tbody.appendChild(tr);
+      }
+
+      // 1) Edit button opens shared drawer
+      $$('#tbody button[data-edit]').forEach(btn => {
+        btn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          openEdit(btn.getAttribute('data-edit'));
+        });
+      });
+
+      // 2) Row click → on mobile, navigate to viewer; desktop keeps current behavior
+      tbody.addEventListener('click', onRowTapNavigate, { once: true });
+      tbody.addEventListener('keydown', onRowKeyNavigate, { once: true });
+
+      // mobile focusability
+      if (isMobile()) {
+        $$('#tbody tr.row-link').forEach(tr => tr.tabIndex = 0);
+      } else {
+        $$('#tbody tr.row-link').forEach(tr => tr.removeAttribute('tabindex'));
+      }
+
+      // mirror into cards for mobile
+      buildAssetCards(list);
+    }
+
+    function onRowTapNavigate(e) {
+      if (!isMobile()) return;
+      const btn = e.target.closest('button'); if (btn) return; // ignore Edit
+      const tr = e.target.closest('tr[data-id]'); if (!tr) return;
+      location.href = 'asset.html?id=' + encodeURIComponent(tr.dataset.id);
+    }
+
+    function onRowKeyNavigate(e) {
+      if (!isMobile()) return;
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const tr = e.target.closest('tr[data-id]'); if (!tr) return;
+      e.preventDefault();
+      location.href = 'asset.html?id=' + encodeURIComponent(tr.dataset.id);
+    }
+
+function openEdit(assetId) {
+  fetch(noStore(`${API}/asset.php?id=${encodeURIComponent(assetId)}`), {
+    cache: 'no-store', credentials: 'same-origin',
+    headers: { 'Accept': 'application/json' }
+  })
+    .then(r => r.ok ? r.json() : Promise.reject(new Error('asset.php GET ' + r.status)))
+    .then(a => {
+      if (a.imageUrl) a.imageUrl = toRelia(a.imageUrl);
+      if (Array.isArray(a.docs)) a.docs = a.docs.map(d => ({ ...d, url: toRelia(d.url) }));
+      AssetDrawer.open(a, {
+        onSaved: async (merged) => {
+          toast(merged?.deleted ? 'Asset deleted' : 'Asset saved');
+          await reload();
+        }
+      });
+    })
+    .catch(e => alert('Edit failed: ' + e.message));
+}
+
+    function openNew() {
+      AssetDrawer.open({}, {
+        onSaved: async (res) => {
+          toast(res?.deleted ? 'Asset deleted' : 'Asset created');
+          await reload();
+        }
+      });
+    }
+async function exportJson() {
+  try {
+    const res = await fetch(noStore(`${API}/assets.php`), {
+      cache: 'no-store', credentials: 'same-origin',
+      headers: { 'Accept': 'application/json' }
+    });
+    if (!res.ok) throw new Error('assets.php GET ' + res.status);
+    const list = await res.json();
+    const blob = new Blob([JSON.stringify(list, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'assets-export.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+    toast('Exported JSON');
+  } catch (e) {
+    alert('Export failed: ' + e.message);
+  }
+}
+
+    async function onImport(e) {
+      const file = e.target.files?.[0]; if (!file) return;
+      try {
+        const text = await file.text();
+        const list = JSON.parse(text);
+        if (!Array.isArray(list)) throw new Error('Invalid JSON (expected array)');
+        for (const a of list) {
+          if (!a.assetId) continue;
+          const res = await fetch(noStore(`${API}/assets.php`), {
+            method: 'POST', cache: 'no-store',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF': token },
+            body: JSON.stringify(a),
+            credentials: 'same-origin'
+          });
+          if (!res.ok) throw new Error('assets.php POST ' + res.status);
+        }
+        await reload();
+        toast('Import complete');
+      } catch (err) {
+        alert('Import failed: ' + (err?.message || err));
+      } finally { e.target.value = ''; }
+    }
+
+    (async function init() {
+      await reload();
+      // deep-link edit
+      const qsp = new URLSearchParams(location.search);
+      const editId = qsp.get('edit');
+      if (editId) openEdit(editId);
+
+      // update row focusability when viewport changes
+      const mq = window.matchMedia('(max-width: 880px)');
+      mq.addEventListener?.('change', () => renderTable());
+    })();
+  </script>
+</body>
+
+</html>
